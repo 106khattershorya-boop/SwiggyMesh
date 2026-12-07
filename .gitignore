@@ -1,0 +1,37 @@
+# env / secrets — never commit
+.env
+.env.*
+!.env.example
+
+# python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+env/
+build/
+dist/
+
+# node / frontend
+node_modules/
+dist/
+.vite/
+*.local
+
+# editor / os
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# large media — keep the repo light, video lives outside git
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.webm
+
+# logs / data dumps
+*.log
