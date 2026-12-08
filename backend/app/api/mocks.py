@@ -16,8 +16,9 @@ import json
 from pathlib import Path
 from typing import Dict
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter
 
+from app.api.errors import ContractError
 from app.models.schemas import ErrorBody
 
 router = APIRouter()
@@ -27,21 +28,17 @@ _MOCKS_DIR = Path(__file__).resolve().parents[3] / "contract" / "mocks"
 
 
 def _load_mock(name: str) -> Dict:
-    """Load a mock JSON by name. Raises 404 if the file is missing."""
+    """Load a mock JSON by name. Raises a ContractError (404) if missing."""
     path = _MOCKS_DIR / f"{name}.json"
     if not path.exists():
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=ErrorBody(
-                error={
-                    "code": "mock_not_found",
-                    "message": (
-                        f"No mock named '{name}'. Run "
-                        f"`python -m app.tools.seed_mocks` to regenerate. "
-                        f"Available: see contract/mocks/."
-                    ),
-                }
-            ).model_dump(),
+        raise ContractError(
+            status_code=404,
+            code="mock_not_found",
+            message=(
+                f"No mock named '{name}'. Run "
+                f"`python -m app.tools.seed_mocks` to regenerate. "
+                f"Available: see contract/mocks/."
+            ),
         )
     return json.loads(path.read_text(encoding="utf-8"))
 

@@ -9,14 +9,33 @@ http://localhost:8000/docs. Later milestones mount their routers here.
 """
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.errors import ContractError, contract_error_handler
 from app.api.health import router as health_router
 from app.api import circles, proposals, pools, orders, suggestions, mocks
 from app.config import get_settings
+from app.services.demo_seed import seed_if_demo_mode
+from app.store.memory import get_store
 
 settings = get_settings()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Boot lifecycle: seed the demo circle if DEMO_MODE is on."""
+    # Always start from a clean store (the process is fresh anyway, but this
+    # makes --reload behaviour predictable).
+    get_store().reset()
+    seeded = seed_if_demo_mode()
+    if seeded:
+        print("[demo] seeded hero circle c_h1_late_night (DEMO_MODE=true)")
+    yield
+    # nothing to tear down for the prototype
+
 
 app = FastAPI(
     title="Swiggy Circles API",
@@ -26,6 +45,7 @@ app = FastAPI(
         "Food for Thought 2.0 prototype."
     ),
     version="0.1.0",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -35,6 +55,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Uniform ErrorBody envelope for every ContractError raised in a route.
+app.add_exception_handler(ContractError, contract_error_handler)
 
 
 @app.get("/", tags=["root"])

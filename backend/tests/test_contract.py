@@ -42,15 +42,12 @@ def test_openapi_is_served():
         assert path in schema["paths"], f"missing {path} in OpenAPI"
 
 
-def test_stub_endpoints_return_501_until_m4():
-    """All 9 contract endpoints exist as routes but return 501 (real logic in M4+)."""
-    # one representative call per endpoint shape
+def test_remaining_stub_endpoints_return_501():
+    """Endpoints not yet implemented (M4 = circles done; rest land in M5–M10).
+
+    The three circle endpoints are real as of M4 — see test_circles.py.
+    """
     cases = [
-        ("post", "/circles", {"name": "H1", "hostel": "H1"}),
-        ("post", "/circles/c1/signal", {
-            "member_id": "m1", "budget": 100, "diet": "veg", "time_limit_min": 30,
-        }),
-        ("get", "/circles/c1/status", None),
         ("post", "/circles/c1/propose", None),
         ("post", "/proposals/p1/approve", {"member_id": "m1", "approved": True}),
         ("post", "/pools/match", {"circle_id": "c1", "proposal_id": "p1"}),

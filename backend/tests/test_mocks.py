@@ -144,7 +144,8 @@ def test_get_mock_endpoint_serves_each(name):
 def test_get_mock_unknown_name_returns_404():
     resp = client.get("/mocks/does_not_exist")
     assert resp.status_code == 404
-    assert resp.json()["detail"]["error"]["code"] == "mock_not_found"
+    # ContractError returns the uniform ErrorBody envelope (no 'detail' wrapper)
+    assert resp.json()["error"]["code"] == "mock_not_found"
 
 
 # --------------------------------------------------------------------------

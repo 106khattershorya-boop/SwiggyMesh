@@ -1,17 +1,18 @@
-"""Cross-sell suggestion route."""
+"""Cross-sell suggestion route.
+
+M4: still a stub. Real cross-sell lands in M10.
+"""
 from __future__ import annotations
 
 from fastapi import APIRouter
-from fastapi.responses import JSONResponse
 
+from app.api.errors import raise_not_implemented
 from app.models.schemas import Suggestions
-
-from app.api.circles import _not_implemented
 
 router = APIRouter()
 
 
 @router.get("/suggestions/{circle_id}", response_model=Suggestions)
-def suggestions(circle_id: str) -> JSONResponse:
+def suggestions(circle_id: str) -> Suggestions:
     """Cross-sell (Instamart snack, Dineout outing)."""
-    return _not_implemented("suggestions")
+    raise raise_not_implemented("suggestions")

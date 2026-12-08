@@ -1,23 +1,24 @@
-"""Order placement and tracking routes."""
+"""Order placement and tracking routes.
+
+M4: still stubs. Real place/track land in M9 (orders + tracking).
+"""
 from __future__ import annotations
 
 from fastapi import APIRouter
-from fastapi.responses import JSONResponse
 
+from app.api.errors import raise_not_implemented
 from app.models.schemas import PlaceAck, TrackTimeline
-
-from app.api.circles import _not_implemented
 
 router = APIRouter()
 
 
 @router.post("/orders/{pool_id}/place", response_model=PlaceAck)
-def place_order(pool_id: str) -> JSONResponse:
+def place_order(pool_id: str) -> PlaceAck:
     """Place the pooled order (MCP or simulated)."""
-    return _not_implemented("orders_place")
+    raise raise_not_implemented("orders_place")
 
 
 @router.get("/orders/{order_id}/track", response_model=TrackTimeline)
-def track_order(order_id: str) -> JSONResponse:
+def track_order(order_id: str) -> TrackTimeline:
     """Status timeline for the tracking screen."""
-    return _not_implemented("orders_track")
+    raise raise_not_implemented("orders_track")
