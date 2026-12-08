@@ -43,16 +43,13 @@ def test_openapi_is_served():
 
 
 def test_remaining_stub_endpoints_return_501():
-    """Endpoints not yet implemented (M4 = circles done; rest land in M5–M10).
-
-    The three circle endpoints are real as of M4 — see test_circles.py.
+    """Endpoints not yet implemented (M4 = circles; M5 = orders via MCP).
+    The remaining stubs land in M7–M10.
     """
     cases = [
         ("post", "/circles/c1/propose", None),
         ("post", "/proposals/p1/approve", {"member_id": "m1", "approved": True}),
         ("post", "/pools/match", {"circle_id": "c1", "proposal_id": "p1"}),
-        ("post", "/orders/pool1/place", None),
-        ("get", "/orders/o1/track", None),
         ("get", "/suggestions/c1", None),
     ]
     for method, path, body in cases:

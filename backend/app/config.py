@@ -25,7 +25,8 @@ class Settings(BaseSettings):
 
     app_name: str = "Swiggy Circles API"
 
-    # "live" = call real Swiggy MCP, "seed" = use the local seeded dataset
+    # "live" = call real Swiggy MCP, "seed" = use local seeded dataset,
+    # "mock" = return canned contract/mocks/*.json (no logic).
     mcp_mode: str = "seed"
 
     # when true, fixed seeds + cached proposal → repeatable demo video
@@ -35,12 +36,32 @@ class Settings(BaseSettings):
     # pydantic-settings does not try to JSON-parse it from the .env file)
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
+    # -- Swiggy MCP endpoints (only used when mcp_mode == "live") ------------
+    # See docs/SWIGGY_MCP.md. All four servers share one auth realm.
+    swiggy_food_url: str = "https://mcp.swiggy.com/food"
+    swiggy_instamart_url: str = "https://mcp.swiggy.com/im"
+    swiggy_dineout_url: str = "https://mcp.swiggy.com/dineout"
+    # OAuth 2.1 + PKCE endpoints (same host as the MCP servers)
+    swiggy_auth_base: str = "https://mcp.swiggy.com"
+
+    # OAuth client + token storage. Tokens are NEVER written to .env by the
+    # app; they live in a local token file (swiggy_token.json, gitignored) or
+    # in memory. The .env only carries the client_id + redirect_uri.
+    swiggy_client_id: str = ""
+    swiggy_redirect_uri: str = "http://localhost:8000/auth/callback"
+    # Path to the persisted token JSON (access + refresh + expires_at).
+    # Defaults to backend/.swiggy_token.json — gitignored.
+    swiggy_token_file: str = ".swiggy_token.json"
+
+    # Request timeout for live MCP calls, in seconds.
+    swiggy_request_timeout: float = 30.0
+
     @field_validator("mcp_mode")
     @classmethod
     def _valid_mcp_mode(cls, value: str) -> str:
         value = value.lower().strip()
-        if value not in {"live", "seed"}:
-            raise ValueError("MCP_MODE must be 'live' or 'seed'")
+        if value not in {"live", "seed", "mock"}:
+            raise ValueError("MCP_MODE must be 'live', 'seed', or 'mock'")
         return value
 
     @computed_field  # type: ignore[prop-decorator]

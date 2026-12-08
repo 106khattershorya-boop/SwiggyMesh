@@ -16,10 +16,11 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.errors import ContractError, contract_error_handler
 from app.api.health import router as health_router
-from app.api import circles, proposals, pools, orders, suggestions, mocks
+from app.api import auth, circles, proposals, pools, orders, suggestions, mocks
 from app.config import get_settings
 from app.services.demo_seed import seed_if_demo_mode
 from app.store.memory import get_store
+from app.tools.mcp_client import reset_seed_state
 
 settings = get_settings()
 
@@ -30,6 +31,7 @@ async def lifespan(app: FastAPI):
     # Always start from a clean store (the process is fresh anyway, but this
     # makes --reload behaviour predictable).
     get_store().reset()
+    reset_seed_state()
     seeded = seed_if_demo_mode()
     if seeded:
         print("[demo] seeded hero circle c_h1_late_night (DEMO_MODE=true)")
@@ -74,6 +76,7 @@ def root() -> dict:
 
 # Routers ----------------------------------------------------------------
 app.include_router(health_router, tags=["health"])
+app.include_router(auth.router, tags=["auth"])
 app.include_router(circles.router, tags=["circles"])
 app.include_router(proposals.router, tags=["proposals"])
 app.include_router(pools.router, tags=["pools"])
