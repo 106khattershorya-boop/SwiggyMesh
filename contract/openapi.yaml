@@ -303,6 +303,7 @@ components:
           type: string
           title: Reason
           description: Why this is a good fallback
+      additionalProperties: false
       type: object
       required:
       - restaurant
@@ -324,6 +325,7 @@ components:
           type: boolean
           title: Ready To Place
           description: True once every member has approved
+      additionalProperties: false
       type: object
       required:
       - proposal_id
@@ -340,6 +342,7 @@ components:
           title: Approved
           description: False = this member rejects
           default: true
+      additionalProperties: false
       type: object
       required:
       - member_id
@@ -375,6 +378,7 @@ components:
           type: string
           format: date-time
           title: Created At
+      additionalProperties: false
       type: object
       required:
       - circle_id
@@ -406,6 +410,7 @@ components:
           title: Window Minutes
           description: Pooling window in minutes (10–15 typical)
           default: 15
+      additionalProperties: false
       type: object
       required:
       - name
@@ -440,6 +445,7 @@ components:
             format: date-time
           - type: 'null'
           title: Window Closes At
+      additionalProperties: false
       type: object
       required:
       - circle_id
@@ -472,6 +478,7 @@ components:
           type: string
           title: Cta
           description: Button label, e.g. 'Add snacks', 'Reserve'
+      additionalProperties: false
       type: object
       required:
       - kind
@@ -514,6 +521,7 @@ components:
           - type: 'null'
           title: Room
           description: Hostel room, e.g. '214'
+      additionalProperties: false
       type: object
       required:
       - member_id
@@ -543,6 +551,7 @@ components:
         mode:
           $ref: '#/components/schemas/OrderMode'
           description: live = real MCP, simulated = our backend
+      additionalProperties: false
       type: object
       required:
       - order_id
@@ -583,6 +592,7 @@ components:
           type: string
           format: date-time
           title: Matched At
+      additionalProperties: false
       type: object
       required:
       - pool_id
@@ -608,6 +618,7 @@ components:
           minimum: 1.0
           title: Window Minutes
           default: 15
+      additionalProperties: false
       type: object
       required:
       - circle_id
@@ -670,6 +681,7 @@ components:
           type: string
           format: date-time
           title: Created At
+      additionalProperties: false
       type: object
       required:
       - proposal_id
@@ -700,6 +712,7 @@ components:
           type: array
           title: Assigned To
           description: member_ids this item is intended for (may be empty = shared)
+      additionalProperties: false
       type: object
       required:
       - name
@@ -732,6 +745,7 @@ components:
           type: array
           title: Items
           description: Item names in their share
+      additionalProperties: false
       type: object
       required:
       - member_id
@@ -763,6 +777,7 @@ components:
           type: string
           format: date-time
           title: Signal At
+      additionalProperties: false
       type: object
       required:
       - circle_id
@@ -797,6 +812,7 @@ components:
           - type: 'null'
           title: Craving
           description: Free-text craving, e.g. 'something cheesy'
+      additionalProperties: false
       type: object
       required:
       - member_id
@@ -816,6 +832,7 @@ components:
             $ref: '#/components/schemas/CrossSellCard'
           type: array
           title: Cards
+      additionalProperties: false
       type: object
       required:
       - circle_id
@@ -841,6 +858,7 @@ components:
             format: date-time
           - type: 'null'
           title: Occurred At
+      additionalProperties: false
       type: object
       required:
       - stage
@@ -875,6 +893,7 @@ components:
           title: Events
         mode:
           $ref: '#/components/schemas/OrderMode'
+      additionalProperties: false
       type: object
       required:
       - order_id
@@ -930,6 +949,7 @@ components:
           type: string
           title: Kind
           description: budget | diet | time | price | other (for UI styling)
+      additionalProperties: false
       type: object
       required:
       - reason

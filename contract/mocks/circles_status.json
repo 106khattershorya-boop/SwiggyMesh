@@ -1,0 +1,94 @@
+{
+  "circle_id": "c_h1_late_night",
+  "name": "Hostel H1 · Late Night",
+  "members": [
+    {
+      "member_id": "u1",
+      "name": "Aanya",
+      "room": "111"
+    },
+    {
+      "member_id": "u2",
+      "name": "Rohan",
+      "room": "108"
+    },
+    {
+      "member_id": "u3",
+      "name": "Priya",
+      "room": "214"
+    },
+    {
+      "member_id": "u4",
+      "name": "Dev",
+      "room": "215"
+    },
+    {
+      "member_id": "u5",
+      "name": "Meera",
+      "room": "201"
+    },
+    {
+      "member_id": "u6",
+      "name": "Kabir",
+      "room": "301"
+    }
+  ],
+  "signals": [
+    {
+      "circle_id": "c_h1_late_night",
+      "member_id": "u1",
+      "budget": 180,
+      "diet": "veg",
+      "time_limit_min": 40,
+      "craving": "something cheesy",
+      "signal_at": "2026-12-11T22:07:00"
+    },
+    {
+      "circle_id": "c_h1_late_night",
+      "member_id": "u2",
+      "budget": 150,
+      "diet": "non_veg",
+      "time_limit_min": 35,
+      "craving": "anything spicy",
+      "signal_at": "2026-12-11T22:07:00"
+    },
+    {
+      "circle_id": "c_h1_late_night",
+      "member_id": "u3",
+      "budget": 120,
+      "diet": "veg",
+      "time_limit_min": 30,
+      "craving": "parathas",
+      "signal_at": "2026-12-11T22:07:00"
+    },
+    {
+      "circle_id": "c_h1_late_night",
+      "member_id": "u4",
+      "budget": 200,
+      "diet": "eggetarian",
+      "time_limit_min": 45,
+      "craving": null,
+      "signal_at": "2026-12-11T22:07:00"
+    },
+    {
+      "circle_id": "c_h1_late_night",
+      "member_id": "u5",
+      "budget": 100,
+      "diet": "jain",
+      "time_limit_min": 30,
+      "craving": "light dinner",
+      "signal_at": "2026-12-11T22:07:00"
+    },
+    {
+      "circle_id": "c_h1_late_night",
+      "member_id": "u6",
+      "budget": 160,
+      "diet": "non_veg",
+      "time_limit_min": 40,
+      "craving": "biryani",
+      "signal_at": "2026-12-11T22:07:00"
+    }
+  ],
+  "is_open": true,
+  "window_closes_at": "2026-12-11T22:20:00"
+}

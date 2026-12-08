@@ -1,0 +1,125 @@
+{
+  "_comment": "Seed restaurants for MCP_MODE=seed. Used by mcp/food.py (M5) and the mock generator (M3). ~10 restaurants covering the campus late-night use case.",
+  "restaurants": [
+    {
+      "restaurant_id": "r1",
+      "name": "Paratha Junction",
+      "cuisine": "North Indian",
+      "is_veg": true,
+      "price_for_two": 240,
+      "prep_time_min": 18,
+      "rating": 4.3,
+      "area": "Campus Road",
+      "tags": ["veg", "paratha", "cheap", "late-night"],
+      "menu_id": "m1"
+    },
+    {
+      "restaurant_id": "r2",
+      "name": "Bombay Pizza Co.",
+      "cuisine": "Italian",
+      "is_veg": false,
+      "price_for_two": 480,
+      "prep_time_min": 25,
+      "rating": 4.4,
+      "area": "Campus Road",
+      "tags": ["pizza", "shareable", "group"],
+      "menu_id": "m2"
+    },
+    {
+      "restaurant_id": "r3",
+      "name": "Meghana Foods",
+      "cuisine": "Andhra",
+      "is_veg": false,
+      "price_for_two": 360,
+      "prep_time_min": 22,
+      "rating": 4.2,
+      "area": "Residency Road",
+      "tags": ["biryani", "non-veg", "spicy"],
+      "menu_id": "m3"
+    },
+    {
+      "restaurant_id": "r4",
+      "name": "The Cheesecake Factory Express",
+      "cuisine": "Desserts",
+      "is_veg": true,
+      "price_for_two": 400,
+      "prep_time_min": 15,
+      "rating": 4.5,
+      "area": "Campus Road",
+      "tags": ["dessert", "veg", "cheesecake"],
+      "menu_id": "m4"
+    },
+    {
+      "restaurant_id": "r5",
+      "name": "Burger Seigneur",
+      "cuisine": "American",
+      "is_veg": false,
+      "price_for_two": 380,
+      "prep_time_min": 20,
+      "rating": 4.1,
+      "area": "100ft Road",
+      "tags": ["burger", "non-veg", "fast"],
+      "menu_id": "m5"
+    },
+    {
+      "restaurant_id": "r6",
+      "name": "Wow! Momo",
+      "cuisine": "Tibetan",
+      "is_veg": true,
+      "price_for_two": 220,
+      "prep_time_min": 16,
+      "rating": 4.0,
+      "area": "Campus Road",
+      "tags": ["momo", "veg", "cheap", "shareable"],
+      "menu_id": "m6"
+    },
+    {
+      "restaurant_id": "r7",
+      "name": "Behrouz Biryani",
+      "cuisine": "Mughlai",
+      "is_veg": false,
+      "price_for_two": 560,
+      "prep_time_min": 28,
+      "rating": 4.3,
+      "area": "Residency Road",
+      "tags": ["biryani", "non-veg", "premium", "group"],
+      "menu_id": "m7"
+    },
+    {
+      "restaurant_id": "r8",
+      "name": "Subway",
+      "cuisine": "American",
+      "is_veg": true,
+      "price_for_two": 260,
+      "prep_time_min": 12,
+      "rating": 4.0,
+      "area": "Campus Road",
+      "tags": ["veg", "healthy", "fast", "customisable"],
+      "menu_id": "m8"
+    },
+    {
+      "restaurant_id": "r9",
+      "name": "Sri Udupi Park",
+      "cuisine": "South Indian",
+      "is_veg": true,
+      "price_for_two": 200,
+      "prep_time_min": 14,
+      "rating": 4.4,
+      "area": "100ft Road",
+      "tags": ["veg", "dosa", "cheap", "jain-friendly"],
+      "menu_id": "m9"
+    },
+    {
+      "restaurant_id": "r10",
+      "name": "KFC",
+      "cuisine": "American",
+      "is_veg": false,
+      "price_for_two": 420,
+      "prep_time_min": 17,
+      "rating": 4.1,
+      "area": "Campus Road",
+      "tags": ["fried-chicken", "non-veg", "fast", "shareable"],
+      "menu_id": "m10"
+    }
+  ]
+}

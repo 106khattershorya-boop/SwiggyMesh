@@ -1,0 +1,16 @@
+{
+  "pool_id": "pool_001",
+  "rooms": [
+    "111",
+    "108",
+    "214",
+    "215",
+    "201",
+    "301"
+  ],
+  "gate_point": "H1 Gate A",
+  "trips_saved": 5,
+  "member_count": 6,
+  "total": 870,
+  "matched_at": "2026-12-11T22:09:00"
+}

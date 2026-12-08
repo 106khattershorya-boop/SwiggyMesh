@@ -25,7 +25,7 @@ from datetime import datetime
 from enum import Enum
 from typing import Dict, List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 # --------------------------------------------------------------------------
@@ -67,21 +67,20 @@ class ProposalStatus(str, Enum):
 
 
 # --------------------------------------------------------------------------
-# Shared primitives
+# Shared base
 # --------------------------------------------------------------------------
 
 
-class ORMBase(BaseModel):
-    """Models here are transport-only — no ORM, so no from_orm config."""
+class ContractBase(BaseModel):
+    """Base for every contract model.
 
-    model_config = {"populate_by_name": True, "extra": "forbid"}
+    ``extra="forbid"`` is the whole point: if Dev A adds a field and forgets
+    to tell Dev B (or vice versa), the API rejects the request loudly with a
+    422 instead of silently dropping the field. This catches contract drift
+    at request time, not at demo time.
+    """
 
-
-class Money(BaseModel):
-    """Monetary amount in INR. Whole-rupee precision for student use."""
-
-    amount: int = Field(..., ge=0, description="Amount in whole rupees (INR)")
-    currency: str = Field("INR", description="ISO 4217 currency code")
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
 
 
 # --------------------------------------------------------------------------
@@ -89,7 +88,7 @@ class Money(BaseModel):
 # --------------------------------------------------------------------------
 
 
-class MemberRef(BaseModel):
+class MemberRef(ContractBase):
     """A lightweight reference to a circle member."""
 
     member_id: str = Field(..., description="Stable member identifier")
@@ -97,7 +96,7 @@ class MemberRef(BaseModel):
     room: Optional[str] = Field(None, description="Hostel room, e.g. '214'")
 
 
-class CircleCreate(BaseModel):
+class CircleCreate(ContractBase):
     """Body for POST /circles."""
 
     name: str = Field(..., description="Circle name, e.g. 'Hostel H1 · Late Night'")
@@ -108,7 +107,7 @@ class CircleCreate(BaseModel):
     )
 
 
-class Circle(BaseModel):
+class Circle(ContractBase):
     """A standing circle. Returned by POST /circles and GET /circles/{id}/status."""
 
     circle_id: str
@@ -120,7 +119,7 @@ class Circle(BaseModel):
     created_at: datetime
 
 
-class SignalIn(BaseModel):
+class SignalIn(ContractBase):
     """Body for POST /circles/{id}/signal — a member taps 'I'm in' with prefs."""
 
     member_id: str
@@ -134,7 +133,7 @@ class SignalIn(BaseModel):
     )
 
 
-class SignalAck(BaseModel):
+class SignalAck(ContractBase):
     """Acknowledgement that a signal was recorded."""
 
     circle_id: str
@@ -146,7 +145,7 @@ class SignalAck(BaseModel):
     signal_at: datetime
 
 
-class CircleStatus(BaseModel):
+class CircleStatus(ContractBase):
     """Response for GET /circles/{id}/status — who is in, is the window open."""
 
     circle_id: str
@@ -162,7 +161,7 @@ class CircleStatus(BaseModel):
 # --------------------------------------------------------------------------
 
 
-class ProposalItem(BaseModel):
+class ProposalItem(ContractBase):
     """One line in the combined cart."""
 
     name: str
@@ -175,7 +174,7 @@ class ProposalItem(BaseModel):
     )
 
 
-class SharePerMember(BaseModel):
+class SharePerMember(ContractBase):
     """How the combined cart cost is split across members."""
 
     member_id: str
@@ -183,7 +182,7 @@ class SharePerMember(BaseModel):
     items: List[str] = Field(default_factory=list, description="Item names in their share")
 
 
-class WhyFits(BaseModel):
+class WhyFits(ContractBase):
     """One human-readable reason the proposal fits the group."""
 
     reason: str = Field(
@@ -194,14 +193,14 @@ class WhyFits(BaseModel):
     )
 
 
-class Alternative(BaseModel):
+class Alternative(ContractBase):
     """A fallback restaurant/option shown alongside the top proposal."""
 
     restaurant: str
     reason: str = Field(..., description="Why this is a good fallback")
 
 
-class Proposal(BaseModel):
+class Proposal(ContractBase):
     """Response for POST /circles/{id}/propose."""
 
     proposal_id: str
@@ -223,14 +222,14 @@ class Proposal(BaseModel):
 # --------------------------------------------------------------------------
 
 
-class ApproveIn(BaseModel):
+class ApproveIn(ContractBase):
     """Body for POST /proposals/{id}/approve — a member approves their share."""
 
     member_id: str
     approved: bool = Field(True, description="False = this member rejects")
 
 
-class ApproveAck(BaseModel):
+class ApproveAck(ContractBase):
     """Response for POST /proposals/{id}/approve."""
 
     proposal_id: str
@@ -248,7 +247,7 @@ class ApproveAck(BaseModel):
 # --------------------------------------------------------------------------
 
 
-class PoolMatchIn(BaseModel):
+class PoolMatchIn(ContractBase):
     """Body for POST /pools/match."""
 
     circle_id: str
@@ -256,7 +255,7 @@ class PoolMatchIn(BaseModel):
     window_minutes: int = Field(15, ge=1, le=60)
 
 
-class Pool(BaseModel):
+class Pool(ContractBase):
     """A pooled multi-drop trip. Response for POST /pools/match."""
 
     pool_id: str
@@ -277,7 +276,7 @@ class Pool(BaseModel):
 # --------------------------------------------------------------------------
 
 
-class PlaceAck(BaseModel):
+class PlaceAck(ContractBase):
     """Response for POST /orders/{pool_id}/place."""
 
     order_id: str
@@ -288,7 +287,7 @@ class PlaceAck(BaseModel):
     )
 
 
-class TrackEvent(BaseModel):
+class TrackEvent(ContractBase):
     """One stage in the delivery timeline."""
 
     stage: TripStage
@@ -297,7 +296,7 @@ class TrackEvent(BaseModel):
     occurred_at: Optional[datetime] = None
 
 
-class TrackTimeline(BaseModel):
+class TrackTimeline(ContractBase):
     """Response for GET /orders/{id}/track."""
 
     order_id: str
@@ -314,7 +313,7 @@ class TrackTimeline(BaseModel):
 # --------------------------------------------------------------------------
 
 
-class CrossSellCard(BaseModel):
+class CrossSellCard(ContractBase):
     """One cross-sell suggestion (Instamart snack or Dineout outing)."""
 
     kind: str = Field(..., description="instamart | dineout")
@@ -324,7 +323,7 @@ class CrossSellCard(BaseModel):
     cta: str = Field(..., description="Button label, e.g. 'Add snacks', 'Reserve'")
 
 
-class Suggestions(BaseModel):
+class Suggestions(ContractBase):
     """Response for GET /suggestions/{circle_id}."""
 
     circle_id: str
@@ -336,7 +335,7 @@ class Suggestions(BaseModel):
 # --------------------------------------------------------------------------
 
 
-class ErrorBody(BaseModel):
+class ErrorBody(ContractBase):
     """Uniform error envelope. Every 4xx/5xx returns this shape."""
 
     error: Dict[str, str] = Field(

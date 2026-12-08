@@ -13,7 +13,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.health import router as health_router
-from app.api import circles, proposals, pools, orders, suggestions
+from app.api import circles, proposals, pools, orders, suggestions, mocks
 from app.config import get_settings
 
 settings = get_settings()
@@ -56,3 +56,4 @@ app.include_router(proposals.router, tags=["proposals"])
 app.include_router(pools.router, tags=["pools"])
 app.include_router(orders.router, tags=["orders"])
 app.include_router(suggestions.router, tags=["suggestions"])
+app.include_router(mocks.router, tags=["mocks"])

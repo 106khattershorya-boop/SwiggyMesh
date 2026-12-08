@@ -1,0 +1,19 @@
+{
+  "circle_id": "c_h1_late_night",
+  "cards": [
+    {
+      "kind": "instamart",
+      "title": "Midnight chips & dip",
+      "subtitle": "Add to your pooled order — arrives with the rider",
+      "price": 60,
+      "cta": "Add snacks"
+    },
+    {
+      "kind": "dineout",
+      "title": "Weekend outing at Campus Café",
+      "subtitle": "10% off for the H1 circle this Saturday",
+      "price": null,
+      "cta": "Reserve"
+    }
+  ]
+}

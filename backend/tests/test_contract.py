@@ -126,6 +126,50 @@ def test_circle_create_defaults_window_to_15():
     assert c.window_minutes == 15
 
 
+# --------------------------------------------------------------------------
+# extra="forbid" — contract drift must fail loudly, not silently
+# --------------------------------------------------------------------------
+
+# Every request body must reject unknown fields. This is the guard that
+# catches "Dev A added a field, Dev B didn't update" before the demo.
+# (An earlier draft defined an ORMBase with extra="forbid" but every model
+# inherited plain BaseModel instead — this test block exists to prevent
+# that regression.)
+
+
+@pytest.mark.parametrize(
+    "model, valid_kwargs",
+    [
+        (s.CircleCreate, {"name": "H1", "hostel": "H1"}),
+        (s.SignalIn, {
+            "member_id": "m1", "budget": 100,
+            "diet": s.Diet.VEG, "time_limit_min": 30,
+        }),
+        (s.ApproveIn, {"member_id": "m1", "approved": True}),
+        (s.PoolMatchIn, {"circle_id": "c1", "proposal_id": "p1"}),
+    ],
+)
+def test_request_bodies_reject_unknown_fields(model, valid_kwargs):
+    # baseline: valid input constructs fine
+    obj = model(**valid_kwargs)
+    assert obj is not None
+    # adding an unknown field must raise (extra="forbid")
+    bad = {**valid_kwargs, "rogue_field": "nope"}
+    with pytest.raises(Exception):
+        model(**bad)
+
+
+def test_unknown_field_rejected_at_http_boundary():
+    """Live proof: POST /circles with an extra field → 422, not 501."""
+    resp = client.post(
+        "/circles",
+        json={"name": "H1", "hostel": "H1", "rogue_field": "nope"},
+    )
+    # 422 = pydantic rejected the body before the route ran.
+    # If this is 501, the route swallowed the extra field — a regression.
+    assert resp.status_code == 422, resp.text
+
+
 def test_proposal_status_enum_includes_no_fit():
     assert s.ProposalStatus.NO_FIT.value == "no_fit"
 

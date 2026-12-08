@@ -1,0 +1,29 @@
+{
+  "_comment": "Seed hostels and gate points. pooling/gate_points.py (M8) reads this. Each hostel has one canonical gate hand-off point for the prototype.",
+  "hostels": [
+    {
+      "hostel_id": "H1",
+      "name": "Hostel H1",
+      "campus": "Main Campus",
+      "gate_point": "H1 Gate A",
+      "floors": ["G", "1", "2", "3"],
+      "rooms": ["101", "102", "108", "111", "201", "214", "215", "301", "302", "311"]
+    },
+    {
+      "hostel_id": "H2",
+      "name": "Hostel H2",
+      "campus": "Main Campus",
+      "gate_point": "H2 Gate B",
+      "floors": ["G", "1", "2"],
+      "rooms": ["101", "102", "108", "201", "214"]
+    },
+    {
+      "hostel_id": "H3",
+      "name": "Hostel H3 (Girls)",
+      "campus": "Main Campus",
+      "gate_point": "H3 Gate C",
+      "floors": ["G", "1", "2", "3"],
+      "rooms": ["101", "102", "108", "201", "214", "301"]
+    }
+  ]
+}

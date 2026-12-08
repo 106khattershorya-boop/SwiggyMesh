@@ -1,0 +1,47 @@
+{
+  "_comment": "Seed menus keyed by menu_id (matches restaurants[].menu_id). Each item has diet tags so the scorer (M6) can hard-filter.",
+  "menus": {
+    "m1": {
+      "restaurant_id": "r1",
+      "restaurant_name": "Paratha Junction",
+      "items": [
+        {"item_id": "m1i1", "name": "Aloo Paratha", "price": 70, "diet": "veg", "prep_time_min": 8},
+        {"item_id": "m1i2", "name": "Paneer Paratha", "price": 90, "diet": "veg", "prep_time_min": 9},
+        {"item_id": "m1i3", "name": "Gobi Paratha", "price": 75, "diet": "veg", "prep_time_min": 8},
+        {"item_id": "m1i4", "name": "Mixed Veg Paratha", "price": 95, "diet": "veg", "prep_time_min": 10},
+        {"item_id": "m1i5", "name": "Curd (200g)", "price": 30, "diet": "veg", "prep_time_min": 1},
+        {"item_id": "m1i6", "name": "Pickle", "price": 20, "diet": "veg", "prep_time_min": 1}
+      ]
+    },
+    "m2": {
+      "restaurant_id": "r2",
+      "restaurant_name": "Bombay Pizza Co.",
+      "items": [
+        {"item_id": "m2i1", "name": "Margherita Pizza (M)", "price": 199, "diet": "veg", "prep_time_min": 15},
+        {"item_id": "m2i2", "name": "Paneer Tikka Pizza (M)", "price": 299, "diet": "veg", "prep_time_min": 18},
+        {"item_id": "m2i3", "name": "Chicken Tikka Pizza (M)", "price": 349, "diet": "non_veg", "prep_time_min": 18},
+        {"item_id": "m2i4", "name": "Garlic Bread", "price": 99, "diet": "veg", "prep_time_min": 8}
+      ]
+    },
+    "m6": {
+      "restaurant_id": "r6",
+      "restaurant_name": "Wow! Momo",
+      "items": [
+        {"item_id": "m6i1", "name": "Steamed Veg Momos (6 pc)", "price": 90, "diet": "veg", "prep_time_min": 10},
+        {"item_id": "m6i2", "name": "Fried Veg Momos (6 pc)", "price": 110, "diet": "veg", "prep_time_min": 11},
+        {"item_id": "m6i3", "name": "Steamed Chicken Momos (6 pc)", "price": 130, "diet": "non_veg", "prep_time_min": 10},
+        {"item_id": "m6i4", "name": "Chilli Potato", "price": 100, "diet": "veg", "prep_time_min": 9}
+      ]
+    },
+    "m9": {
+      "restaurant_id": "r9",
+      "restaurant_name": "Sri Udupi Park",
+      "items": [
+        {"item_id": "m9i1", "name": "Masala Dosa", "price": 80, "diet": "veg", "prep_time_min": 7},
+        {"item_id": "m9i2", "name": "Idli Sambar (3 pc)", "price": 60, "diet": "veg", "prep_time_min": 5},
+        {"item_id": "m9i3", "name": "Vada Sambar (3 pc)", "price": 70, "diet": "veg", "prep_time_min": 6},
+        {"item_id": "m9i4", "name": "Rava Idli (2 pc)", "price": 75, "diet": "veg", "prep_time_min": 7}
+      ]
+    }
+  }
+}
