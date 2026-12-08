@@ -1,0 +1,938 @@
+openapi: 3.1.0
+info:
+  title: Swiggy Circles API
+  description: The campus ordering network — an AI agent that gets a hostel to agree
+    on dinner, and a pooled delivery that makes it cheaper for everyone. Food for
+    Thought 2.0 prototype.
+  version: 0.1.0
+paths:
+  /:
+    get:
+      tags:
+      - root
+      summary: Root
+      description: Service root — quick pointer to the docs and the current mode.
+      operationId: root__get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Root  Get
+  /health:
+    get:
+      tags:
+      - health
+      summary: Health
+      description: Liveness probe. Returns the running mode so the frontend can show
+        it.
+      operationId: health_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Health Health Get
+  /circles:
+    post:
+      tags:
+      - circles
+      summary: Create Circle
+      description: Create a circle (hostel, floor, group).
+      operationId: create_circle_circles_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CircleCreate'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Circle'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /circles/{circle_id}/signal:
+    post:
+      tags:
+      - circles
+      summary: Signal
+      description: Member taps 'I'm in' with preferences.
+      operationId: signal_circles__circle_id__signal_post
+      parameters:
+      - name: circle_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Circle Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignalIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignalAck'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /circles/{circle_id}/status:
+    get:
+      tags:
+      - circles
+      summary: Circle Status
+      description: Who is in tonight, window open or closed.
+      operationId: circle_status_circles__circle_id__status_get
+      parameters:
+      - name: circle_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Circle Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CircleStatus'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /circles/{circle_id}/propose:
+    post:
+      tags:
+      - proposals
+      summary: Propose
+      description: Run the agent on all preferences → one proposal.
+      operationId: propose_circles__circle_id__propose_post
+      parameters:
+      - name: circle_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Circle Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Proposal'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /proposals/{proposal_id}/approve:
+    post:
+      tags:
+      - proposals
+      summary: Approve
+      description: A member approves their share.
+      operationId: approve_proposals__proposal_id__approve_post
+      parameters:
+      - name: proposal_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Proposal Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApproveIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApproveAck'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /pools/match:
+    post:
+      tags:
+      - pools
+      summary: Match Pool
+      description: Match with other circles in the same window.
+      operationId: match_pool_pools_match_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PoolMatchIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pool'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /orders/{pool_id}/place:
+    post:
+      tags:
+      - orders
+      summary: Place Order
+      description: Place the pooled order (MCP or simulated).
+      operationId: place_order_orders__pool_id__place_post
+      parameters:
+      - name: pool_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Pool Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlaceAck'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /orders/{order_id}/track:
+    get:
+      tags:
+      - orders
+      summary: Track Order
+      description: Status timeline for the tracking screen.
+      operationId: track_order_orders__order_id__track_get
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Order Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackTimeline'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /suggestions/{circle_id}:
+    get:
+      tags:
+      - suggestions
+      summary: Suggestions
+      description: Cross-sell (Instamart snack, Dineout outing).
+      operationId: suggestions_suggestions__circle_id__get
+      parameters:
+      - name: circle_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Circle Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Suggestions'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+components:
+  schemas:
+    Alternative:
+      properties:
+        restaurant:
+          type: string
+          title: Restaurant
+        reason:
+          type: string
+          title: Reason
+          description: Why this is a good fallback
+      type: object
+      required:
+      - restaurant
+      - reason
+      title: Alternative
+      description: A fallback restaurant/option shown alongside the top proposal.
+    ApproveAck:
+      properties:
+        proposal_id:
+          type: string
+          title: Proposal Id
+        approvals:
+          additionalProperties:
+            type: boolean
+          type: object
+          title: Approvals
+          description: member_id → approved? (only members who have responded)
+        ready_to_place:
+          type: boolean
+          title: Ready To Place
+          description: True once every member has approved
+      type: object
+      required:
+      - proposal_id
+      - ready_to_place
+      title: ApproveAck
+      description: Response for POST /proposals/{id}/approve.
+    ApproveIn:
+      properties:
+        member_id:
+          type: string
+          title: Member Id
+        approved:
+          type: boolean
+          title: Approved
+          description: False = this member rejects
+          default: true
+      type: object
+      required:
+      - member_id
+      title: ApproveIn
+      description: Body for POST /proposals/{id}/approve — a member approves their
+        share.
+    Circle:
+      properties:
+        circle_id:
+          type: string
+          title: Circle Id
+        name:
+          type: string
+          title: Name
+        hostel:
+          type: string
+          title: Hostel
+        floor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Floor
+        members:
+          items:
+            $ref: '#/components/schemas/MemberRef'
+          type: array
+          title: Members
+        window_minutes:
+          type: integer
+          title: Window Minutes
+          default: 15
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - circle_id
+      - name
+      - hostel
+      - created_at
+      title: Circle
+      description: A standing circle. Returned by POST /circles and GET /circles/{id}/status.
+    CircleCreate:
+      properties:
+        name:
+          type: string
+          title: Name
+          description: Circle name, e.g. 'Hostel H1 · Late Night'
+        hostel:
+          type: string
+          title: Hostel
+          description: Hostel identifier, e.g. 'H1'
+        floor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Floor
+          description: Floor, if the circle is floor-scoped
+        window_minutes:
+          type: integer
+          maximum: 60.0
+          minimum: 1.0
+          title: Window Minutes
+          description: Pooling window in minutes (10–15 typical)
+          default: 15
+      type: object
+      required:
+      - name
+      - hostel
+      title: CircleCreate
+      description: Body for POST /circles.
+    CircleStatus:
+      properties:
+        circle_id:
+          type: string
+          title: Circle Id
+        name:
+          type: string
+          title: Name
+        members:
+          items:
+            $ref: '#/components/schemas/MemberRef'
+          type: array
+          title: Members
+        signals:
+          items:
+            $ref: '#/components/schemas/SignalAck'
+          type: array
+          title: Signals
+        is_open:
+          type: boolean
+          title: Is Open
+          description: True if the pooling window is still open
+        window_closes_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Window Closes At
+      type: object
+      required:
+      - circle_id
+      - name
+      - is_open
+      title: CircleStatus
+      description: Response for GET /circles/{id}/status — who is in, is the window
+        open.
+    CrossSellCard:
+      properties:
+        kind:
+          type: string
+          title: Kind
+          description: instamart | dineout
+        title:
+          type: string
+          title: Title
+        subtitle:
+          type: string
+          title: Subtitle
+          description: One-line pitch
+        price:
+          anyOf:
+          - type: integer
+            minimum: 0.0
+          - type: 'null'
+          title: Price
+          description: Indicative price in rupees
+        cta:
+          type: string
+          title: Cta
+          description: Button label, e.g. 'Add snacks', 'Reserve'
+      type: object
+      required:
+      - kind
+      - title
+      - subtitle
+      - cta
+      title: CrossSellCard
+      description: One cross-sell suggestion (Instamart snack or Dineout outing).
+    Diet:
+      type: string
+      enum:
+      - veg
+      - non_veg
+      - eggetarian
+      - jain
+      title: Diet
+      description: Dietary constraint. Hard filter in scoring — never overridden.
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    MemberRef:
+      properties:
+        member_id:
+          type: string
+          title: Member Id
+          description: Stable member identifier
+        name:
+          type: string
+          title: Name
+          description: Display name
+        room:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Room
+          description: Hostel room, e.g. '214'
+      type: object
+      required:
+      - member_id
+      - name
+      title: MemberRef
+      description: A lightweight reference to a circle member.
+    OrderMode:
+      type: string
+      enum:
+      - live
+      - simulated
+      title: OrderMode
+      description: How an order was placed. Surfaced to the UI so the video is honest.
+    PlaceAck:
+      properties:
+        order_id:
+          type: string
+          title: Order Id
+        pool_id:
+          type: string
+          title: Pool Id
+        status:
+          type: string
+          title: Status
+          description: Initial order status
+          default: placed
+        mode:
+          $ref: '#/components/schemas/OrderMode'
+          description: live = real MCP, simulated = our backend
+      type: object
+      required:
+      - order_id
+      - pool_id
+      - mode
+      title: PlaceAck
+      description: Response for POST /orders/{pool_id}/place.
+    Pool:
+      properties:
+        pool_id:
+          type: string
+          title: Pool Id
+        rooms:
+          items:
+            type: string
+          type: array
+          title: Rooms
+          description: Rooms included, e.g. ['214', '108']
+        gate_point:
+          type: string
+          title: Gate Point
+          description: Single hand-off point, e.g. 'H1 Gate A'
+        trips_saved:
+          type: integer
+          minimum: 0.0
+          title: Trips Saved
+          description: Delivery trips avoided by pooling (N orders → 1 trip)
+        member_count:
+          type: integer
+          minimum: 1.0
+          title: Member Count
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          description: Combined order total in rupees
+        matched_at:
+          type: string
+          format: date-time
+          title: Matched At
+      type: object
+      required:
+      - pool_id
+      - rooms
+      - gate_point
+      - trips_saved
+      - member_count
+      - total
+      - matched_at
+      title: Pool
+      description: A pooled multi-drop trip. Response for POST /pools/match.
+    PoolMatchIn:
+      properties:
+        circle_id:
+          type: string
+          title: Circle Id
+        proposal_id:
+          type: string
+          title: Proposal Id
+        window_minutes:
+          type: integer
+          maximum: 60.0
+          minimum: 1.0
+          title: Window Minutes
+          default: 15
+      type: object
+      required:
+      - circle_id
+      - proposal_id
+      title: PoolMatchIn
+      description: Body for POST /pools/match.
+    Proposal:
+      properties:
+        proposal_id:
+          type: string
+          title: Proposal Id
+        circle_id:
+          type: string
+          title: Circle Id
+        status:
+          $ref: '#/components/schemas/ProposalStatus'
+        restaurant:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Restaurant
+          description: Chosen restaurant name
+        restaurant_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Restaurant Id
+        items:
+          items:
+            $ref: '#/components/schemas/ProposalItem'
+          type: array
+          title: Items
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+          description: Combined cart total in rupees
+          default: 0
+        share_per_member:
+          items:
+            $ref: '#/components/schemas/SharePerMember'
+          type: array
+          title: Share Per Member
+        eta_min:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Eta Min
+          description: Estimated minutes to gate delivery
+        why_fits:
+          items:
+            $ref: '#/components/schemas/WhyFits'
+          type: array
+          title: Why Fits
+        alternative:
+          anyOf:
+          - $ref: '#/components/schemas/Alternative'
+          - type: 'null'
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - proposal_id
+      - circle_id
+      - status
+      - created_at
+      title: Proposal
+      description: Response for POST /circles/{id}/propose.
+    ProposalItem:
+      properties:
+        name:
+          type: string
+          title: Name
+        quantity:
+          type: integer
+          minimum: 1.0
+          title: Quantity
+        price:
+          type: integer
+          minimum: 0.0
+          title: Price
+          description: Per-unit price in rupees
+        diet:
+          $ref: '#/components/schemas/Diet'
+        assigned_to:
+          items:
+            type: string
+          type: array
+          title: Assigned To
+          description: member_ids this item is intended for (may be empty = shared)
+      type: object
+      required:
+      - name
+      - quantity
+      - price
+      - diet
+      title: ProposalItem
+      description: One line in the combined cart.
+    ProposalStatus:
+      type: string
+      enum:
+      - pending
+      - approved
+      - rejected
+      - no_fit
+      title: ProposalStatus
+    SharePerMember:
+      properties:
+        member_id:
+          type: string
+          title: Member Id
+        share:
+          type: integer
+          minimum: 0.0
+          title: Share
+          description: This member's share in rupees
+        items:
+          items:
+            type: string
+          type: array
+          title: Items
+          description: Item names in their share
+      type: object
+      required:
+      - member_id
+      - share
+      title: SharePerMember
+      description: How the combined cart cost is split across members.
+    SignalAck:
+      properties:
+        circle_id:
+          type: string
+          title: Circle Id
+        member_id:
+          type: string
+          title: Member Id
+        budget:
+          type: integer
+          title: Budget
+        diet:
+          $ref: '#/components/schemas/Diet'
+        time_limit_min:
+          type: integer
+          title: Time Limit Min
+        craving:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Craving
+        signal_at:
+          type: string
+          format: date-time
+          title: Signal At
+      type: object
+      required:
+      - circle_id
+      - member_id
+      - budget
+      - diet
+      - time_limit_min
+      - signal_at
+      title: SignalAck
+      description: Acknowledgement that a signal was recorded.
+    SignalIn:
+      properties:
+        member_id:
+          type: string
+          title: Member Id
+        budget:
+          type: integer
+          minimum: 0.0
+          title: Budget
+          description: Max the member will pay, in rupees
+        diet:
+          $ref: '#/components/schemas/Diet'
+        time_limit_min:
+          type: integer
+          maximum: 120.0
+          minimum: 5.0
+          title: Time Limit Min
+          description: Minutes within which food must arrive
+        craving:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Craving
+          description: Free-text craving, e.g. 'something cheesy'
+      type: object
+      required:
+      - member_id
+      - budget
+      - diet
+      - time_limit_min
+      title: SignalIn
+      description: Body for POST /circles/{id}/signal — a member taps 'I'm in' with
+        prefs.
+    Suggestions:
+      properties:
+        circle_id:
+          type: string
+          title: Circle Id
+        cards:
+          items:
+            $ref: '#/components/schemas/CrossSellCard'
+          type: array
+          title: Cards
+      type: object
+      required:
+      - circle_id
+      title: Suggestions
+      description: Response for GET /suggestions/{circle_id}.
+    TrackEvent:
+      properties:
+        stage:
+          $ref: '#/components/schemas/TripStage'
+        label:
+          type: string
+          title: Label
+          description: Human-readable stage label
+        eta_min:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Eta Min
+          description: ETA from this stage, in minutes
+        occurred_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Occurred At
+      type: object
+      required:
+      - stage
+      - label
+      title: TrackEvent
+      description: One stage in the delivery timeline.
+    TrackTimeline:
+      properties:
+        order_id:
+          type: string
+          title: Order Id
+        current_stage:
+          $ref: '#/components/schemas/TripStage'
+        eta_min:
+          type: integer
+          minimum: 0.0
+          title: Eta Min
+          description: ETA to gate delivery from now
+        rider_label:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Rider Label
+          description: e.g. 'Rider RA-214'
+        gate_point:
+          type: string
+          title: Gate Point
+        events:
+          items:
+            $ref: '#/components/schemas/TrackEvent'
+          type: array
+          title: Events
+        mode:
+          $ref: '#/components/schemas/OrderMode'
+      type: object
+      required:
+      - order_id
+      - current_stage
+      - eta_min
+      - gate_point
+      - mode
+      title: TrackTimeline
+      description: Response for GET /orders/{id}/track.
+    TripStage:
+      type: string
+      enum:
+      - placed
+      - accepted
+      - preparing
+      - picked_up
+      - delivered_at_gate
+      title: TripStage
+      description: Stages of a pooled delivery, in order.
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+    WhyFits:
+      properties:
+        reason:
+          type: string
+          title: Reason
+          description: e.g. '6/6 members within budget', 'avg ₹148/head'
+        kind:
+          type: string
+          title: Kind
+          description: budget | diet | time | price | other (for UI styling)
+      type: object
+      required:
+      - reason
+      - kind
+      title: WhyFits
+      description: One human-readable reason the proposal fits the group.
