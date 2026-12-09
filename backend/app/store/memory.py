@@ -23,9 +23,12 @@ import threading
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import Dict, List, Optional
+from typing import TYPE_CHECKING, Dict, List, Optional
 
 from app.models.schemas import CircleCreate, MemberRef, SignalAck
+
+if TYPE_CHECKING:
+    from app.models.schemas import Proposal
 
 
 def _now() -> datetime:
@@ -50,6 +53,8 @@ class CircleRecord:
     window_minutes: int = 15
     created_at: datetime = field(default_factory=_now)
     signals: List[SignalAck] = field(default_factory=list)
+    # The latest proposal generated for this circle. None until /propose runs.
+    proposal: Optional["Proposal"] = None  # type: ignore[name-defined]
     # When the pooling window closes. Set on first signal so a circle with no
     # signals yet is considered "open" (someone has to signal first).
     window_closes_at: Optional[datetime] = None
@@ -129,6 +134,21 @@ class MemoryStore:
             if not any(m.member_id == member.member_id for m in rec.members):
                 rec.members.append(member)
             return rec
+
+    # -- proposals --------------------------------------------------------
+
+    def set_proposal(self, circle_id: str, proposal: "Proposal") -> None:
+        """Persist the latest generated proposal on the circle (M6)."""
+        with self._lock:
+            rec = self._circles.get(circle_id)
+            if rec is None:
+                raise KeyError(circle_id)
+            rec.proposal = proposal
+
+    def get_proposal(self, circle_id: str) -> Optional["Proposal"]:
+        with self._lock:
+            rec = self._circles.get(circle_id)
+            return rec.proposal if rec else None
 
     # -- demo mode --------------------------------------------------------
 

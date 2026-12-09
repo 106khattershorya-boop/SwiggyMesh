@@ -39,6 +39,89 @@ paths:
                 additionalProperties: true
                 type: object
                 title: Response Health Health Get
+  /auth/callback:
+    get:
+      tags:
+      - auth
+      - auth
+      summary: Auth Callback
+      description: 'Exchange the Swiggy auth code for tokens and persist them.
+
+
+        In a normal OAuth flow the verifier is held server-side across the
+
+        redirect. For this prototype the login CLI passes it back as a query
+
+        param — fine for local dev, never expose this endpoint publicly.'
+      operationId: auth_callback_auth_callback_get
+      parameters:
+      - name: code
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Code
+      - name: state
+        in: query
+        required: true
+        schema:
+          type: string
+          title: State
+      - name: code_verifier
+        in: query
+        required: true
+        schema:
+          type: string
+          description: PKCE verifier from the login CLI
+          title: Code Verifier
+        description: PKCE verifier from the login CLI
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /dev/cart:
+    post:
+      tags:
+      - auth
+      - dev
+      summary: Dev Build Cart
+      description: "Build a seed-mode cart for a circle. Dev only.\n\nBody::\n\n \
+        \   {\n      \"circle_id\": \"c_xxx\",\n      \"restaurant_id\": \"r1\",\n\
+        \      \"items\": [{\"menu_item_id\": \"r1_i1\", \"quantity\": 2}]\n    }\n\
+        \nResolves the delivery address from the circle's hostel, looks up the\nrestaurant\
+        \ name, then calls ``update_food_cart`` on the MCP client."
+      operationId: dev_build_cart_dev_cart_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              additionalProperties: true
+              type: object
+              title: Body
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Dev Build Cart Dev Cart Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /circles:
     post:
       tags:
@@ -70,7 +153,12 @@ paths:
       tags:
       - circles
       summary: Signal
-      description: Member taps 'I'm in' with preferences.
+      description: 'Member taps ''I''m in'' with preferences.
+
+
+        Idempotent per member — signaling again updates the prior signal.
+
+        Rejected (400 window_closed) if the pooling window has already closed.'
       operationId: signal_circles__circle_id__signal_post
       parameters:
       - name: circle_id
@@ -130,7 +218,12 @@ paths:
       tags:
       - proposals
       summary: Propose
-      description: Run the agent on all preferences → one proposal.
+      description: 'Run the proposal generator on the circle''s collected signals
+        → one
+
+        pooled proposal (status ``pending``) or ``no_fit`` if no restaurant
+
+        satisfies everyone''s diet/time/budget constraints.'
       operationId: propose_circles__circle_id__propose_post
       parameters:
       - name: circle_id
@@ -157,7 +250,7 @@ paths:
       tags:
       - proposals
       summary: Approve
-      description: A member approves their share.
+      description: A member approves their share. Lands in M8 (pooling/approve).
       operationId: approve_proposals__proposal_id__approve_post
       parameters:
       - name: proposal_id
@@ -216,7 +309,12 @@ paths:
       tags:
       - orders
       summary: Place Order
-      description: Place the pooled order (MCP or simulated).
+      description: 'Place the order for a circle/pool via the Swiggy MCP client.
+
+
+        In seed mode this consumes the cart built by ``update_food_cart`` for the
+
+        circle''s address. In live mode it calls Swiggy''s ``place_food_order``.'
       operationId: place_order_orders__pool_id__place_post
       parameters:
       - name: pool_id
@@ -226,7 +324,7 @@ paths:
           type: string
           title: Pool Id
       responses:
-        '200':
+        '201':
           description: Successful Response
           content:
             application/json:
@@ -243,7 +341,16 @@ paths:
       tags:
       - orders
       summary: Track Order
-      description: Status timeline for the tracking screen.
+      description: 'Status timeline for the tracking screen.
+
+
+        In seed mode returns a deterministic 5-stage timeline (placed → accepted
+
+        → preparing → picked_up → delivered_at_gate) seeded from the order''s
+
+        placement time. In live mode polls Swiggy''s ``track_food_order`` (no
+
+        faster than every 10s — enforced by the caller, not here).'
       operationId: track_order_orders__order_id__track_get
       parameters:
       - name: order_id
@@ -286,6 +393,54 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Suggestions'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /mocks:
+    get:
+      tags:
+      - mocks
+      - mocks
+      summary: List Mocks
+      description: List every available mock name — handy for Dev B's API client.
+      operationId: list_mocks_mocks_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response List Mocks Mocks Get
+  /mocks/{name}:
+    get:
+      tags:
+      - mocks
+      - mocks
+      summary: Get Mock
+      description: Return the mock JSON for one endpoint. Use this while real routes
+        return 501.
+      operationId: get_mock_mocks__name__get
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Name
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Get Mock Mocks  Name  Get
         '422':
           description: Validation Error
           content:

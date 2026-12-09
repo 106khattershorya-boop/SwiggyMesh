@@ -43,11 +43,10 @@ def test_openapi_is_served():
 
 
 def test_remaining_stub_endpoints_return_501():
-    """Endpoints not yet implemented (M4 = circles; M5 = orders via MCP).
-    The remaining stubs land in M7–M10.
+    """Endpoints not yet implemented (M4 = circles; M5 = orders via MCP;
+    M6 = propose). The remaining stubs land in M8–M10.
     """
     cases = [
-        ("post", "/circles/c1/propose", None),
         ("post", "/proposals/p1/approve", {"member_id": "m1", "approved": True}),
         ("post", "/pools/match", {"circle_id": "c1", "proposal_id": "p1"}),
         ("get", "/suggestions/c1", None),

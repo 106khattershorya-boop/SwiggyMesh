@@ -3,6 +3,11 @@
 .env.*
 !.env.example
 
+# Swiggy OAuth tokens — written by `python -m app.tools.swiggy_auth login`.
+# Contains access + refresh tokens. NEVER commit.
+.swiggy_token.json
+.swiggy_token.json.tmp
+
 # python
 __pycache__/
 *.py[cod]
