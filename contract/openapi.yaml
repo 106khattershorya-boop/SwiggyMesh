@@ -250,7 +250,16 @@ paths:
       tags:
       - proposals
       summary: Approve
-      description: A member approves their share. Lands in M8 (pooling/approve).
+      description: 'Record a member''s approval (or rejection) of their share.
+
+
+        Returns the full approval map for the proposal and whether the group is
+
+        ready to place. ``ready_to_place`` is True once every member who
+
+        signalled has approved — at that point the agent (or the /pools/match
+
+        + /orders/place flow) can proceed.'
       operationId: approve_proposals__proposal_id__approve_post
       parameters:
       - name: proposal_id
@@ -325,7 +334,15 @@ paths:
       tags:
       - pools
       summary: Match Pool
-      description: Match with other circles in the same window.
+      description: 'Match the anchor circle with other circles in the same hostel
+        window.
+
+
+        The anchor must have a proposal with status ``pending`` (a fit was
+
+        found). Circles without an approved proposal still join the pool — they
+
+        contribute ₹0 to the total until their cart is finalised.'
       operationId: match_pool_pools_match_post
       requestBody:
         content:

@@ -58,6 +58,12 @@ class CircleRecord:
     # When the pooling window closes. Set on first signal so a circle with no
     # signals yet is considered "open" (someone has to signal first).
     window_closes_at: Optional[datetime] = None
+    # Per-member approval of the current proposal. member_id → approved?.
+    # Populated by POST /proposals/{id}/approve (M8). Cleared when a new
+    # proposal is set (a re-propose resets the approval slate).
+    approvals: Dict[str, bool] = field(default_factory=dict)
+    # The pool this circle was matched into (M8). None until /pools/match runs.
+    pool_id: Optional[str] = None
 
     def is_open(self, now: Optional[datetime] = None) -> bool:
         """True if the pooling window is still accepting signals."""
@@ -138,17 +144,69 @@ class MemoryStore:
     # -- proposals --------------------------------------------------------
 
     def set_proposal(self, circle_id: str, proposal: "Proposal") -> None:
-        """Persist the latest generated proposal on the circle (M6)."""
+        """Persist the latest generated proposal on the circle (M6).
+
+        Also clears any prior approvals — a re-propose resets the approval
+        slate so members must re-approve the new cart.
+        """
         with self._lock:
             rec = self._circles.get(circle_id)
             if rec is None:
                 raise KeyError(circle_id)
             rec.proposal = proposal
+            rec.approvals = {}
 
     def get_proposal(self, circle_id: str) -> Optional["Proposal"]:
         with self._lock:
             rec = self._circles.get(circle_id)
             return rec.proposal if rec else None
+
+    def find_circle_by_proposal(self, proposal_id: str) -> Optional[CircleRecord]:
+        """Reverse lookup: find the circle that owns ``proposal_id``.
+
+        Used by POST /proposals/{proposal_id}/approve, where the caller
+        knows the proposal id but not the circle id.
+        """
+        with self._lock:
+            for rec in self._circles.values():
+                if rec.proposal is not None and rec.proposal.proposal_id == proposal_id:
+                    return rec
+            return None
+
+    # -- approvals (M8) ---------------------------------------------------
+
+    def set_approval(self, circle_id: str, member_id: str, approved: bool) -> Dict[str, bool]:
+        """Record a member's approval (or rejection) of the circle's proposal.
+
+        Returns the full approval map for the circle (member_id → approved?).
+        Only members who have responded appear in the map.
+        """
+        with self._lock:
+            rec = self._circles.get(circle_id)
+            if rec is None:
+                raise KeyError(circle_id)
+            rec.approvals[member_id] = approved
+            return dict(rec.approvals)
+
+    def get_approvals(self, circle_id: str) -> Dict[str, bool]:
+        with self._lock:
+            rec = self._circles.get(circle_id)
+            return dict(rec.approvals) if rec else {}
+
+    # -- pools (M8) -------------------------------------------------------
+
+    def set_pool_id(self, circle_id: str, pool_id: str) -> None:
+        """Tag a circle with the pool it was matched into."""
+        with self._lock:
+            rec = self._circles.get(circle_id)
+            if rec is None:
+                raise KeyError(circle_id)
+            rec.pool_id = pool_id
+
+    def get_pool_id(self, circle_id: str) -> Optional[str]:
+        with self._lock:
+            rec = self._circles.get(circle_id)
+            return rec.pool_id if rec else None
 
     # -- demo mode --------------------------------------------------------
 

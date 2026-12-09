@@ -43,19 +43,25 @@ def test_openapi_is_served():
 
 
 def test_remaining_stub_endpoints_return_501():
-    """Endpoints not yet implemented (M4 = circles; M5 = orders via MCP;
-    M6 = propose). The remaining stubs land in M8–M10.
+    """Only /suggestions/{circle_id} remains a stub (lands in M10).
+
+    M8 implemented /proposals/{id}/approve and /pools/match, so those now
+    return real errors (404/400) for bad input instead of 501. This test
+    guards against accidental re-stubbing and tracks which endpoints are
+    still pending.
     """
-    cases = [
-        ("post", "/proposals/p1/approve", {"member_id": "m1", "approved": True}),
-        ("post", "/pools/match", {"circle_id": "c1", "proposal_id": "p1"}),
-        ("get", "/suggestions/c1", None),
-    ]
-    for method, path, body in cases:
-        call = getattr(client, method)
-        resp = call(path, json=body) if body is not None else call(path)
-        assert resp.status_code == 501, f"{method.upper()} {path} -> {resp.status_code}"
-        assert resp.json()["error"]["code"] == "not_implemented"
+    # /suggestions is still a stub.
+    resp = client.get("/suggestions/c1")
+    assert resp.status_code == 501, f"GET /suggestions/c1 -> {resp.status_code}"
+    assert resp.json()["error"]["code"] == "not_implemented"
+
+    # /proposals/{id}/approve is now real (M8) → 404 for unknown proposal.
+    resp = client.post("/proposals/p1/approve", json={"member_id": "m1", "approved": True})
+    assert resp.status_code == 404, f"POST /proposals/p1/approve -> {resp.status_code}"
+
+    # /pools/match is now real (M8) → 404 for unknown circle.
+    resp = client.post("/pools/match", json={"circle_id": "c1", "proposal_id": "p1"})
+    assert resp.status_code == 404, f"POST /pools/match -> {resp.status_code}"
 
 
 # --------------------------------------------------------------------------

@@ -367,19 +367,42 @@ def _fallback_present(p: Proposal, member_id: str) -> str:
 
 
 # --------------------------------------------------------------------------
-# Node 5 — POOL (M8 stub)
+# Node 5 — POOL (M8: real matcher)
 # --------------------------------------------------------------------------
 
 async def pool_node(state: AgentState) -> Dict[str, Any]:
-    """Match this circle's order with other circles in the same window.
+    """Match this circle's order with other circles in the same hostel window.
 
-    M8 (pooling) implements the real matcher. For M7 we pass through — a
-    solo circle is its own 'pool of one' — so the demo journey completes
-    end to end. We log the would-be pooling decision so the cross-sell node
-    can mention it.
+    M8: real matcher. Calls the pooling service to combine this circle with
+    every other open circle in the same hostel into one Pool (one rider,
+    one gate hand-off). The pool_id is stored on the circle so the place
+    node can find it. Even a solo circle becomes a "pool of one" — that's
+    a valid (if zero-savings) trip.
     """
-    # M8 will call store.list_circles() and match on hostel + open window.
-    # For now: the circle is its own pool.
+    from app.services.pooling import PoolMatcher
+    circle_id = state["circle_id"]
+    proposal = state.get("proposal") or _store().get_proposal(circle_id)
+    if proposal is None:
+        # No proposal to pool — skip straight to place (the place node will
+        # surface its own error if there's nothing to place).
+        return {"step": AgentStep.PLACE}
+
+    matcher = PoolMatcher(_store())
+    try:
+        pool = matcher.match(circle_id, proposal.proposal_id)
+    except KeyError:
+        pool = None
+
+    if pool is not None and pool.trips_saved > 0:
+        msg = (
+            f"Pooled with {pool.member_count} others from your hostel — "
+            f"{pool.trips_saved} trip{'s' if pool.trips_saved != 1 else ''} saved, "
+            f"one rider to {pool.gate_point}."
+        )
+        _push_message(state, "assistant", msg)
+        return {"step": AgentStep.PLACE, "reply": msg}
+
+    # Solo pool (no other open circles in the hostel) — no message, just proceed.
     return {"step": AgentStep.PLACE}
 
 
