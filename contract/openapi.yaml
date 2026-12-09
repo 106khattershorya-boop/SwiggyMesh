@@ -278,6 +278,48 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /circles/{circle_id}/agent:
+    post:
+      tags:
+      - agent
+      summary: Agent Turn
+      description: 'Run one conversational turn of the campus-ordering agent.
+
+
+        The agent picks up where the last turn left off (using ``body.history``)
+
+        and runs as far as it can: it stops when it needs more info from the
+
+        member (``pending_question`` set), when the journey is complete
+
+        (``step == ''done''``), or on a non-fatal error.'
+      operationId: agent_turn_circles__circle_id__agent_post
+      parameters:
+      - name: circle_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Circle Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentTurnIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentTurnOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /pools/match:
     post:
       tags:
@@ -449,6 +491,114 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
 components:
   schemas:
+    AgentMessage:
+      properties:
+        role:
+          type: string
+          title: Role
+          description: user | assistant
+        content:
+          type: string
+          title: Content
+      additionalProperties: false
+      type: object
+      required:
+      - role
+      - content
+      title: AgentMessage
+      description: One turn in the agent conversation. role ∈ {user, assistant}.
+    AgentTurnIn:
+      properties:
+        member_id:
+          type: string
+          title: Member Id
+          description: The member driving this conversation
+        message:
+          type: string
+          title: Message
+          description: The member's latest message
+        history:
+          items:
+            $ref: '#/components/schemas/AgentMessage'
+          type: array
+          title: History
+          description: Prior conversation turns (so the LLM has context)
+        resume_step:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Resume Step
+          description: 'Resume the journey at this step instead of restarting at intake.
+            One of: intake, cart, place. Use ''cart'' when the user is replying to
+            a presented proposal (approve/edit).'
+      additionalProperties: false
+      type: object
+      required:
+      - member_id
+      - message
+      title: AgentTurnIn
+      description: Request body for POST /circles/{circle_id}/agent.
+    AgentTurnOut:
+      properties:
+        circle_id:
+          type: string
+          title: Circle Id
+        member_id:
+          type: string
+          title: Member Id
+        reply:
+          type: string
+          title: Reply
+          description: The assistant's message for this turn
+        step:
+          type: string
+          title: Step
+          description: intake|retrieve|optimise|cart|pool|place|cross_sell|done
+        pending_question:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Pending Question
+          description: Set when the agent needs more info before proceeding
+        proposal:
+          anyOf:
+          - $ref: '#/components/schemas/Proposal'
+          - type: 'null'
+          description: Set after the optimise step produces a fit
+        order_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Order Id
+          description: Set after the place step
+        error:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error
+          description: Non-fatal error, if any
+        history:
+          items:
+            $ref: '#/components/schemas/AgentMessage'
+          type: array
+          title: History
+          description: Full conversation history including this turn
+      additionalProperties: false
+      type: object
+      required:
+      - circle_id
+      - member_id
+      - reply
+      - step
+      title: AgentTurnOut
+      description: 'Response for POST /circles/{circle_id}/agent.
+
+
+        Carries the assistant''s reply, the current journey step, and — when the
+
+        agent produced a proposal or placed an order — those objects too, so the
+
+        client can render them inline rather than re-fetching.'
     Alternative:
       properties:
         restaurant:

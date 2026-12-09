@@ -129,8 +129,11 @@ class ProposalGenerator:
         ``pending`` (has a fit) or ``no_fit`` (no restaurant satisfies)."""
         members = circle.members
         signals = circle.signals
-        if not members or not signals:
-            return self._no_fit(circle, "Not enough members with signals yet.")
+        # We need at least one signal to optimise against. Members without a
+        # signal don't constrain the choice; a solo signalled member is a
+        # valid "pool of one".
+        if not signals:
+            return self._no_fit(circle, "No one has signalled their preferences yet.")
 
         # Build a member_id → signal lookup. Members without a signal can't be
         # catered for — we note them but they don't constrain the choice.

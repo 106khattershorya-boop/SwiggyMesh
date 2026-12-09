@@ -16,7 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.errors import ContractError, contract_error_handler
 from app.api.health import router as health_router
-from app.api import auth, circles, proposals, pools, orders, suggestions, mocks
+from app.api import auth, circles, proposals, pools, orders, suggestions, mocks, agent
 from app.config import get_settings
 from app.services.demo_seed import seed_if_demo_mode
 from app.store.memory import get_store
@@ -79,6 +79,7 @@ app.include_router(health_router, tags=["health"])
 app.include_router(auth.router, tags=["auth"])
 app.include_router(circles.router, tags=["circles"])
 app.include_router(proposals.router, tags=["proposals"])
+app.include_router(agent.router, tags=["agent"])
 app.include_router(pools.router, tags=["pools"])
 app.include_router(orders.router, tags=["orders"])
 app.include_router(suggestions.router, tags=["suggestions"])

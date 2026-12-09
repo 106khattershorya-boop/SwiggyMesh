@@ -341,3 +341,62 @@ class ErrorBody(ContractBase):
     error: Dict[str, str] = Field(
         ..., description="{code, message} — code is machine-readable"
     )
+
+
+# --------------------------------------------------------------------------
+# Agent (M7) — conversational layer over the deterministic core
+# --------------------------------------------------------------------------
+
+
+class AgentMessage(ContractBase):
+    """One turn in the agent conversation. role ∈ {user, assistant}."""
+
+    role: str = Field(..., description="user | assistant")
+    content: str
+
+
+class AgentTurnIn(ContractBase):
+    """Request body for POST /circles/{circle_id}/agent."""
+
+    member_id: str = Field(..., description="The member driving this conversation")
+    message: str = Field(..., description="The member's latest message")
+    history: List[AgentMessage] = Field(
+        default_factory=list,
+        description="Prior conversation turns (so the LLM has context)",
+    )
+    resume_step: Optional[str] = Field(
+        None,
+        description=(
+            "Resume the journey at this step instead of restarting at intake. "
+            "One of: intake, cart, place. Use 'cart' when the user is replying "
+            "to a presented proposal (approve/edit)."
+        ),
+    )
+
+
+class AgentTurnOut(ContractBase):
+    """Response for POST /circles/{circle_id}/agent.
+
+    Carries the assistant's reply, the current journey step, and — when the
+    agent produced a proposal or placed an order — those objects too, so the
+    client can render them inline rather than re-fetching.
+    """
+
+    circle_id: str
+    member_id: str
+    reply: str = Field(..., description="The assistant's message for this turn")
+    step: str = Field(
+        ...,
+        description="intake|retrieve|optimise|cart|pool|place|cross_sell|done",
+    )
+    pending_question: Optional[str] = Field(
+        None, description="Set when the agent needs more info before proceeding"
+    )
+    proposal: Optional[Proposal] = Field(
+        None, description="Set after the optimise step produces a fit"
+    )
+    order_id: Optional[str] = Field(None, description="Set after the place step")
+    error: Optional[str] = Field(None, description="Non-fatal error, if any")
+    history: List[AgentMessage] = Field(
+        default_factory=list, description="Full conversation history including this turn"
+    )

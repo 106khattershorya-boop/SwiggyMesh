@@ -29,6 +29,12 @@ class Settings(BaseSettings):
     # "mock" = return canned contract/mocks/*.json (no logic).
     mcp_mode: str = "seed"
 
+    # LLM mode for the M7 agent: "live" = call z-ai chat CLI, "stub" = use
+    # deterministic canned replies (tests/offline), "auto" = stub if the
+    # CLI is missing, else live. The agent's graph logic is identical in
+    # all modes — only the conversational text comes from the LLM.
+    llm_mode: str = "auto"
+
     # when true, fixed seeds + cached proposal → repeatable demo video
     demo_mode: bool = False
 
