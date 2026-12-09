@@ -213,6 +213,38 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /circles/{circle_id}/economics:
+    get:
+      tags:
+      - circles
+      summary: Circle Economics
+      description: 'Solo vs pooled cost model for this circle (and its pool, if matched).
+
+
+        Returns the slide-4 numbers: cost/head solo vs pooled, saving/head and
+
+        %, delivery fees avoided, and the CO₂ the saved trips represent.'
+      operationId: circle_economics_circles__circle_id__economics_get
+      parameters:
+      - name: circle_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Circle Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PoolEconomics'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /circles/{circle_id}/propose:
     post:
       tags:
@@ -368,12 +400,19 @@ paths:
       tags:
       - orders
       summary: Place Order
-      description: 'Place the order for a circle/pool via the Swiggy MCP client.
+      description: 'Place the order for a pool (or a solo circle) via the Swiggy MCP
+        client.
 
 
-        In seed mode this consumes the cart built by ``update_food_cart`` for the
+        ``pool_id`` resolves to the pool''s anchor circle (the member with the
 
-        circle''s address. In live mode it calls Swiggy''s ``place_food_order``.'
+        proposal). In seed mode this consumes the cart built by
+
+        ``update_food_cart`` for the anchor''s address; in live mode it calls
+
+        Swiggy''s ``place_food_order``. A raw circle_id is also accepted for
+
+        backward compatibility.'
       operationId: place_order_orders__pool_id__place_post
       parameters:
       - name: pool_id
@@ -436,7 +475,8 @@ paths:
       tags:
       - suggestions
       summary: Suggestions
-      description: Cross-sell (Instamart snack, Dineout outing).
+      description: 'Cross-sell cards for the circle: an Instamart add-on + a Dineout
+        outing.'
       operationId: suggestions_suggestions__circle_id__get
       parameters:
       - name: circle_id
@@ -926,6 +966,96 @@ components:
       - matched_at
       title: Pool
       description: A pooled multi-drop trip. Response for POST /pools/match.
+    PoolEconomics:
+      properties:
+        circle_id:
+          type: string
+          title: Circle Id
+        pool_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Pool Id
+          description: Pool id if matched, else None
+        member_count:
+          type: integer
+          minimum: 1.0
+          title: Member Count
+          description: Members in the pool
+        trips_saved:
+          type: integer
+          minimum: 0.0
+          title: Trips Saved
+          description: Solo trips avoided = member_count − 1
+        food_total:
+          type: integer
+          minimum: 0.0
+          title: Food Total
+          description: Combined cart total
+        delivery_fee:
+          type: integer
+          minimum: 0.0
+          title: Delivery Fee
+          description: Per-trip Swiggy delivery fee
+        solo_cost_per_head:
+          type: integer
+          minimum: 0.0
+          title: Solo Cost Per Head
+          description: Cost/head if every member ordered alone (food + own delivery
+            fee)
+        pooled_cost_per_head:
+          type: integer
+          minimum: 0.0
+          title: Pooled Cost Per Head
+          description: Cost/head pooled (food + one shared delivery fee)
+        saving_per_head:
+          type: integer
+          minimum: 0.0
+          title: Saving Per Head
+          description: solo − pooled, per head
+        saving_pct:
+          type: number
+          minimum: 0.0
+          title: Saving Pct
+          description: saving_per_head / solo_cost_per_head, as a fraction (0.0–1.0)
+        delivery_fees_saved:
+          type: integer
+          minimum: 0.0
+          title: Delivery Fees Saved
+          description: trips_saved × delivery_fee, in rupees
+        co2_kg_saved:
+          type: number
+          minimum: 0.0
+          title: Co2 Kg Saved
+          description: Estimated kg CO₂ avoided (trips_saved × 0.5 kg/trip)
+        headline:
+          type: string
+          title: Headline
+          description: e.g. 'Pool 9 students → save ₹120/head, 8 trips, 4 kg CO₂'
+      additionalProperties: false
+      type: object
+      required:
+      - circle_id
+      - member_count
+      - trips_saved
+      - food_total
+      - delivery_fee
+      - solo_cost_per_head
+      - pooled_cost_per_head
+      - saving_per_head
+      - saving_pct
+      - delivery_fees_saved
+      - co2_kg_saved
+      - headline
+      title: PoolEconomics
+      description: 'Response for GET /circles/{circle_id}/economics.
+
+
+        The numbers behind the pooling pitch (slide 4 of the deck): what the
+
+        group would pay ordering solo vs pooled, the per-head saving, delivery
+
+        fees avoided, and the CO₂ the saved trips represent.'
     PoolMatchIn:
       properties:
         circle_id:

@@ -331,6 +331,54 @@ class Suggestions(ContractBase):
 
 
 # --------------------------------------------------------------------------
+# Pool economics (M12) — the slide-4 numbers: solo vs pooled cost/head
+# --------------------------------------------------------------------------
+
+
+class PoolEconomics(ContractBase):
+    """Response for GET /circles/{circle_id}/economics.
+
+    The numbers behind the pooling pitch (slide 4 of the deck): what the
+    group would pay ordering solo vs pooled, the per-head saving, delivery
+    fees avoided, and the CO₂ the saved trips represent.
+    """
+
+    circle_id: str
+    pool_id: Optional[str] = Field(None, description="Pool id if matched, else None")
+    member_count: int = Field(..., ge=1, description="Members in the pool")
+    trips_saved: int = Field(..., ge=0, description="Solo trips avoided = member_count − 1")
+
+    # Cost model — all in rupees.
+    food_total: int = Field(..., ge=0, description="Combined cart total")
+    delivery_fee: int = Field(..., ge=0, description="Per-trip Swiggy delivery fee")
+    solo_cost_per_head: int = Field(
+        ..., ge=0,
+        description="Cost/head if every member ordered alone (food + own delivery fee)",
+    )
+    pooled_cost_per_head: int = Field(
+        ..., ge=0,
+        description="Cost/head pooled (food + one shared delivery fee)",
+    )
+    saving_per_head: int = Field(..., ge=0, description="solo − pooled, per head")
+    saving_pct: float = Field(
+        ..., ge=0.0, description="saving_per_head / solo_cost_per_head, as a fraction (0.0–1.0)"
+    )
+    delivery_fees_saved: int = Field(
+        ..., ge=0, description="trips_saved × delivery_fee, in rupees"
+    )
+
+    # Environmental — the carbon the saved delivery trips represent.
+    co2_kg_saved: float = Field(
+        ..., ge=0.0, description="Estimated kg CO₂ avoided (trips_saved × 0.5 kg/trip)"
+    )
+
+    # Human-readable headline for the slide.
+    headline: str = Field(
+        ..., description="e.g. 'Pool 9 students → save ₹120/head, 8 trips, 4 kg CO₂'"
+    )
+
+
+# --------------------------------------------------------------------------
 # Errors
 # --------------------------------------------------------------------------
 

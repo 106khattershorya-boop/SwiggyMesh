@@ -16,7 +16,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, status
 
 from app.agent import run_agent_turn
-from app.api.errors import bad_request, not_found
+from app.api.errors import ContractError, bad_request, not_found
 from app.models.schemas import AgentTurnIn, AgentTurnOut, Proposal
 from app.store.memory import MemoryStore, get_store
 
@@ -69,9 +69,14 @@ async def agent_turn(
             prior_messages=prior,
             resume_step=resume_step,
         )
+    except ContractError:
+        # ContractErrors (not_found, bad_request, …) already carry the right
+        # status code and the uniform envelope — re-raise untouched.
+        raise
     except Exception as e:
-        # Surface agent failures as a 400 with the error envelope rather than
-        # a 500 — the journey can usually be retried with a rephrase.
+        # Genuinely unexpected failures → 400 with the envelope. The journey
+        # can usually be retried with a rephrase, and a 500 would break the
+        # chat UI's retry flow.
         raise bad_request("agent_failed", str(e))
 
     # Build the outgoing history: prior + this user turn + the assistant reply.

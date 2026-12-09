@@ -16,9 +16,11 @@ from app.models.schemas import (
     CircleCreate,
     CircleStatus,
     MemberRef,
+    PoolEconomics,
     SignalAck,
     SignalIn,
 )
+from app.services.economics import EconomicsCalculator
 from app.store.memory import MemoryStore, get_store
 
 router = APIRouter()
@@ -115,3 +117,22 @@ def circle_status(circle_id: str, store: MemoryStore = Depends(get_store)) -> Ci
         is_open=rec.is_open(),
         window_closes_at=rec.window_closes_at,
     )
+
+
+# --------------------------------------------------------------------------
+# GET /circles/{circle_id}/economics  (M12 — slide-4 numbers)
+# --------------------------------------------------------------------------
+
+@router.get("/circles/{circle_id}/economics", response_model=PoolEconomics)
+def circle_economics(
+    circle_id: str,
+    store: MemoryStore = Depends(get_store),
+) -> PoolEconomics:
+    """Solo vs pooled cost model for this circle (and its pool, if matched).
+
+    Returns the slide-4 numbers: cost/head solo vs pooled, saving/head and
+    %, delivery fees avoided, and the CO₂ the saved trips represent.
+    """
+    if store.get_circle(circle_id) is None:
+        raise not_found("circle", circle_id)
+    return EconomicsCalculator(store).calculate(circle_id)

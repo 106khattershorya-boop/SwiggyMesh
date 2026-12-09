@@ -523,14 +523,34 @@ _CROSS_SELL_SYSTEM = (
 
 
 async def cross_sell_node(state: AgentState) -> Dict[str, Any]:
-    """Suggest one Instamart add-on (M10 will do real product lookup)."""
+    """Suggest the Instamart add-on from the real cross-sell generator (M10).
+
+    Uses ``app.services.suggestions`` to pick a deterministic snack for this
+    circle (time-of-day + circle-id), then phrases it as a casual one-liner.
+    The Dineout outing card is left for the suggestions endpoint / UI — the
+    agent only surfaces the impulse add-on in chat.
+    """
+    from app.services.suggestions import SuggestionGenerator
+    circle_id = state["circle_id"]
     try:
-        suggestion = _llm().chat(
-            "The order is placed. Suggest one Instamart add-on.",
-            system=_CROSS_SELL_SYSTEM,
-        ).content
+        cards = SuggestionGenerator(_store()).generate(circle_id).cards
+        instamart = next((c for c in cards if c.kind == "instamart"), None)
+        if instamart is not None:
+            suggestion = (
+                f"{instamart.title} — ₹{instamart.price}, "
+                f"{instamart.subtitle.rstrip('.')}. Want me to add it?"
+            )
+        else:
+            raise RuntimeError("no instamart card")
     except Exception:
-        suggestion = "Want to add a cold drink or ice cream from Instamart for the wait?"
+        # Fall back to the LLM if the generator fails (e.g. circle gone).
+        try:
+            suggestion = _llm().chat(
+                "The order is placed. Suggest one Instamart add-on.",
+                system=_CROSS_SELL_SYSTEM,
+            ).content
+        except Exception:
+            suggestion = "Want to add a cold drink or ice cream from Instamart for the wait?"
 
     _push_message(state, "assistant", suggestion)
     return {"step": AgentStep.DONE, "reply": suggestion}

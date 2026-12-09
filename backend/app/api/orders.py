@@ -9,10 +9,12 @@ M5: real implementation via the unified Swiggy MCP client
     live  → calls the real Swiggy MCP Food server (place_food_order,
             track_food_order). Requires ``MCP_MODE=live`` + a logged-in token.
 
-The ``pool_id`` path param is kept for contract compatibility; in M5 (before
-pooling exists) we treat it as the circle id and resolve the delivery
-address from that circle's hostel gate point. M8 (pooling) will pass a real
-pool_id that carries its own anchor address_id.
+M9: ``place`` is now pool-aware. The ``pool_id`` path param is resolved to
+the pool's anchor circle (the member whose proposal drives the pooled
+cart) via :meth:`MemoryStore.find_anchor_for_pool`. For backward
+compatibility a raw ``circle_id`` is still accepted — the agent and the
+pre-pooling tests pass circle ids directly. The gate point comes from the
+anchor circle's hostel.
 """
 from __future__ import annotations
 
@@ -20,10 +22,35 @@ from fastapi import APIRouter, Depends, status
 
 from app.api.errors import bad_request, not_found
 from app.models.schemas import OrderMode, PlaceAck, TrackEvent, TrackTimeline, TripStage
-from app.store.memory import MemoryStore, get_store
+from app.store.memory import CircleRecord, MemoryStore, get_store
 from app.tools.mcp_client import SwiggyMCPClient, SwiggyMCPError, get_mcp_client
 
 router = APIRouter()
+
+
+# --------------------------------------------------------------------------
+# Resolve a pool_id / circle_id → the anchor CircleRecord
+# --------------------------------------------------------------------------
+
+def _resolve_anchor(pool_or_circle_id: str, store: MemoryStore) -> CircleRecord:
+    """Resolve a path param to the circle whose proposal drives the order.
+
+    Order of resolution:
+      1. If ``pool_or_circle_id`` matches a known pool, return that pool's
+         anchor (the member with a proposal).
+      2. Else if it matches a circle id directly, return that circle.
+      3. Else 404.
+
+    Pool takes precedence so a real ``pool_id`` from /pools/match is
+    honoured even if a circle happens to share its id namespace.
+    """
+    anchor = store.find_anchor_for_pool(pool_or_circle_id)
+    if anchor is not None:
+        return anchor
+    circle = store.get_circle(pool_or_circle_id)
+    if circle is not None:
+        return circle
+    raise not_found("pool_or_circle", pool_or_circle_id)
 
 
 # --------------------------------------------------------------------------
@@ -64,15 +91,15 @@ async def place_order(
     store: MemoryStore = Depends(get_store),
     mcp: SwiggyMCPClient = Depends(get_mcp_client),
 ) -> PlaceAck:
-    """Place the order for a circle/pool via the Swiggy MCP client.
+    """Place the order for a pool (or a solo circle) via the Swiggy MCP client.
 
-    In seed mode this consumes the cart built by ``update_food_cart`` for the
-    circle's address. In live mode it calls Swiggy's ``place_food_order``.
+    ``pool_id`` resolves to the pool's anchor circle (the member with the
+    proposal). In seed mode this consumes the cart built by
+    ``update_food_cart`` for the anchor's address; in live mode it calls
+    Swiggy's ``place_food_order``. A raw circle_id is also accepted for
+    backward compatibility.
     """
-    # pool_id is the circle id until M8 introduces real pools.
-    circle = store.get_circle(pool_id)
-    if circle is None:
-        raise not_found("circle", pool_id)
+    anchor = _resolve_anchor(pool_id, store)
 
     # Resolve the delivery address id for this circle's hostel.
     try:

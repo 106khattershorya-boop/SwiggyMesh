@@ -208,6 +208,32 @@ class MemoryStore:
             rec = self._circles.get(circle_id)
             return rec.pool_id if rec else None
 
+    def find_circles_by_pool(self, pool_id: str) -> List[CircleRecord]:
+        """Reverse lookup: every circle tagged with ``pool_id``.
+
+        Returns circles in insertion order (the anchor — the circle that
+        called /pools/match — is not specially marked, but in practice the
+        anchor is created first). Used by POST /orders/{pool_id}/place to
+        resolve the pool's anchor circle for the cart + gate point.
+        """
+        with self._lock:
+            return [rec for rec in self._circles.values() if rec.pool_id == pool_id]
+
+    def find_anchor_for_pool(self, pool_id: str) -> Optional[CircleRecord]:
+        """The circle whose proposal drives a pooled order.
+
+        The anchor is the pool member with a non-empty proposal — i.e. the
+        circle that ran /pools/match (it must have had a proposal to match
+        on). Falls back to the first pool member if none have a proposal.
+        """
+        members = self.find_circles_by_pool(pool_id)
+        if not members:
+            return None
+        for rec in members:
+            if rec.proposal is not None:
+                return rec
+        return members[0]
+
     # -- demo mode --------------------------------------------------------
 
     def seed_demo_circle(self, rec: CircleRecord) -> None:
