@@ -21,11 +21,13 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, status
 
 from app.api.errors import bad_request, not_found
+from app.logging_config import get_logger, metrics
 from app.models.schemas import OrderMode, PlaceAck, TrackEvent, TrackTimeline, TripStage
 from app.store.memory import CircleRecord, MemoryStore, get_store
 from app.tools.mcp_client import SwiggyMCPClient, SwiggyMCPError, get_mcp_client
 
 router = APIRouter()
+log = get_logger("app.api.orders")
 
 
 # --------------------------------------------------------------------------
@@ -117,12 +119,18 @@ async def place_order(
     if not order_id:
         raise bad_request("place_failed", "Swiggy returned no order id.")
 
-    return PlaceAck(
+    ack = PlaceAck(
         order_id=order_id,
         pool_id=pool_id,
         status="placed",
         mode=OrderMode(mcp.mode_label),
     )
+    metrics().inc("orders_placed")
+    log.info(
+        "order placed",
+        extra={"order_id": order_id, "pool_id": pool_id, "mode": mcp.mode_label},
+    )
+    return ack
 
 
 # --------------------------------------------------------------------------

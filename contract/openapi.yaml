@@ -22,6 +22,29 @@ paths:
                 additionalProperties: true
                 type: object
                 title: Response Root  Get
+  /metrics:
+    get:
+      tags:
+      - metrics
+      summary: Get Metrics
+      description: 'Business-event counters for the demo video + slide 4.
+
+
+        In-memory only (matches the rest of the store); resets on restart. The
+
+        counters track the numbers the demo leads with: proposals generated,
+
+        pools matched, trips saved, orders placed, cross-sells suggested.'
+      operationId: get_metrics_metrics_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Get Metrics Metrics Get
   /health:
     get:
       tags:
@@ -218,12 +241,13 @@ paths:
       tags:
       - circles
       summary: Circle Economics
-      description: 'Solo vs pooled cost model for this circle (and its pool, if matched).
-
-
-        Returns the slide-4 numbers: cost/head solo vs pooled, saving/head and
-
-        %, delivery fees avoided, and the CO₂ the saved trips represent.'
+      description: "Solo vs pooled cost model for this circle (and its pool, if matched).\n\
+        \nReturns the slide-4 numbers: cost/head solo vs pooled, saving/head and\n\
+        %, delivery fees avoided, and the CO₂ the saved trips represent.\n\nOptional\
+        \ query params (Sun 13 — \"economics model from real survey and\nexperiment\
+        \ numbers\") let the caller re-run the model against measured\ninputs instead\
+        \ of the default ₹45/0.5 kg assumptions::\n\n    GET /circles/{id}/economics?delivery_fee=38&co2_per_trip=0.42\n\
+        \nOmitting both uses the documented defaults (see app.services.economics)."
       operationId: circle_economics_circles__circle_id__economics_get
       parameters:
       - name: circle_id
@@ -232,6 +256,22 @@ paths:
         schema:
           type: string
           title: Circle Id
+      - name: delivery_fee
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Delivery Fee
+      - name: co2_per_trip
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Co2 Per Trip
       responses:
         '200':
           description: Successful Response

@@ -15,11 +15,13 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, status
 
 from app.api.errors import bad_request, not_found
+from app.logging_config import get_logger, metrics
 from app.models.schemas import ApproveAck, ApproveIn, Proposal, ProposalStatus
 from app.services.proposal_generator import ProposalGenerator, get_generator
 from app.store.memory import MemoryStore, get_store
 
 router = APIRouter()
+log = get_logger("app.api.proposals")
 
 
 @router.post("/circles/{circle_id}/propose", response_model=Proposal, status_code=status.HTTP_200_OK)
@@ -37,6 +39,16 @@ async def propose(
     proposal = await gen.generate(circle)
     # Persist the proposal on the circle so /status and /approve can find it.
     store.set_proposal(circle_id, proposal)
+    metrics().inc("proposals_generated")
+    log.info(
+        "proposal generated",
+        extra={
+            "circle_id": circle_id,
+            "proposal_id": proposal.proposal_id,
+            "status": proposal.status,
+            "total": proposal.total,
+        },
+    )
     return proposal
 
 

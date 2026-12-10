@@ -9,18 +9,25 @@ http://localhost:8000/docs. Later milestones mount their routers here.
 """
 from __future__ import annotations
 
+import time
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.errors import ContractError, contract_error_handler
 from app.api.health import router as health_router
 from app.api import auth, circles, proposals, pools, orders, suggestions, mocks, agent
 from app.config import get_settings
+from app.logging_config import configure_logging, get_logger, metrics
 from app.services.demo_seed import seed_if_demo_mode
 from app.store.memory import get_store
 from app.tools.mcp_client import reset_seed_state
+
+# Configure structured JSON logging as early as possible so every line that
+# follows (settings load, lifespan, request handling) goes through it.
+configure_logging()
+log = get_logger("app.main")
 
 settings = get_settings()
 
@@ -34,8 +41,13 @@ async def lifespan(app: FastAPI):
     reset_seed_state()
     seeded = seed_if_demo_mode()
     if seeded:
-        print("[demo] seeded hero circle c_h1_late_night (DEMO_MODE=true)")
+        log.info("demo seeded", extra={"circle_id": "c_h1_late_night"})
+    log.info(
+        "startup complete",
+        extra={"mcp_mode": settings.mcp_mode, "demo_mode": settings.demo_mode},
+    )
     yield
+    log.info("shutdown")
     # nothing to tear down for the prototype
 
 
@@ -58,6 +70,30 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+@app.middleware("http")
+async def request_logging_middleware(request: Request, call_next):
+    """Log every request as one structured line: method, path, status, ms.
+
+    Excludes ``/metrics`` itself to avoid a log storm when scraped.
+    """
+    start = time.perf_counter()
+    response = await call_next(request)
+    elapsed_ms = round((time.perf_counter() - start) * 1000, 1)
+    path = request.url.path
+    if path != "/metrics":  # don't log the health-of-logging probe
+        log.info(
+            "request",
+            extra={
+                "method": request.method,
+                "path": path,
+                "status": response.status_code,
+                "ms": elapsed_ms,
+            },
+        )
+    return response
+
+
 # Uniform ErrorBody envelope for every ContractError raised in a route.
 app.add_exception_handler(ContractError, contract_error_handler)
 
@@ -72,6 +108,17 @@ def root() -> dict:
         "demo_mode": settings.demo_mode,
         "docs": "/docs",
     }
+
+
+@app.get("/metrics", tags=["metrics"])
+def get_metrics() -> dict:
+    """Business-event counters for the demo video + slide 4.
+
+    In-memory only (matches the rest of the store); resets on restart. The
+    counters track the numbers the demo leads with: proposals generated,
+    pools matched, trips saved, orders placed, cross-sells suggested.
+    """
+    return metrics().snapshot()
 
 
 # Routers ----------------------------------------------------------------

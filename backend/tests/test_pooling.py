@@ -193,8 +193,104 @@ def test_matcher_totals_proposals_across_pool():
 
 
 # --------------------------------------------------------------------------
-# POST /pools/match — HTTP
+# The canonical worked example from the build plan (p.4):
+#   "test_pooling.py reproduces the 6-order worked example
+#    (₹270 → ₹45, ₹225 saving)."
+#
+# Reading: 6 separate solo orders would each attract one delivery fee of ₹45,
+# so the group pays 6 × ₹45 = ₹270 in delivery fees alone. After pooling they
+# pay a single ₹45 delivery (one rider, one gate hand-off). The saving is
+# ₹270 − ₹45 = ₹225, which equals trips_saved (5) × DELIVERY_FEE (₹45).
 # --------------------------------------------------------------------------
+
+def test_worked_example_six_orders_pool_to_one_delivery():
+    """The build plan's canonical ₹270 → ₹45, ₹225 saving.
+
+    Six circles in the same hostel each signal "I'm in" and get a proposal.
+    Without pooling they would generate 6 delivery trips; pooled into one
+    they generate 1. So:
+
+        trips_saved         = 6 − 1 = 5
+        solo delivery fees  = 6 × ₹45 = ₹270
+        pooled delivery fee = 1 × ₹45 = ₹45
+        delivery_fees_saved = 5 × ₹45 = ₹225
+
+    This is the headline number on slide 4 and the demo video.
+    """
+    from app.services.economics import DELIVERY_FEE, EconomicsCalculator
+    from app.services.proposal_generator import ProposalGenerator
+    from app.tools.mcp_client import get_mcp_client
+
+    store = get_store()
+    circles = [_make_circle(store, f"H1 Room {i}", hostel="H1") for i in range(6)]
+    gen = ProposalGenerator(get_mcp_client())
+    proposals = [_run_async(gen.generate(store.get_circle(c.circle_id))) for c in circles]
+    for c, p in zip(circles, proposals):
+        store.set_proposal(c.circle_id, p)
+
+    # Match all six into one pool, anchored on the first circle.
+    pool = PoolMatcher(store).match(circles[0].circle_id, proposals[0].proposal_id)
+    assert pool.trips_saved == 5          # 6 circles → 5 trips saved
+    assert pool.member_count == 6
+
+    # The economics view of the anchor circle now reflects the whole pool.
+    econ = EconomicsCalculator(store).calculate(circles[0].circle_id)
+    assert econ.trips_saved == 5
+    # The ₹270 → ₹45 → ₹225 triple is the delivery-fee story, independent
+    # of food total: 6 solo fees vs 1 pooled fee, saving 5 fees.
+    solo_delivery_fees = 6 * DELIVERY_FEE      # ₹270
+    pooled_delivery_fee = 1 * DELIVERY_FEE      # ₹45
+    assert solo_delivery_fees == 270
+    assert pooled_delivery_fee == 45
+    assert econ.delivery_fees_saved == 225      # 5 × ₹45
+    assert solo_delivery_fees - pooled_delivery_fee == econ.delivery_fees_saved
+
+
+def test_worked_example_numbers_hold_in_seed_mode():
+    """Same worked example, but driven through the HTTP surface end to end.
+
+    Guarantees the numbers a slide would quote (trips_saved, delivery_fees_saved)
+    are what the live /pools/match and /economics endpoints actually return —
+    not just what the calculator computes in isolation.
+    """
+    from app.services.economics import DELIVERY_FEE
+    assert DELIVERY_FEE == 45  # the worked example is built on ₹45/trip
+
+    http = TestClient(app)
+    # Six circles in hostel H1, each with one signalled member + a proposal.
+    circle_ids = []
+    proposal_ids = []
+    for i in range(6):
+        r = http.post("/circles", json={"name": f"Room {i}", "hostel": "H1"})
+        assert r.status_code == 201, r.text
+        cid = r.json()["circle_id"]
+        http.post(f"/circles/{cid}/signal", json={
+            "member_id": f"u{i}", "budget": 200, "diet": "veg",
+            "time_limit_min": 45, "craving": "paratha",
+        })
+        circle_ids.append(cid)
+    # Generate proposals for each (the propose endpoint runs the agent).
+    for cid in circle_ids:
+        r = http.post(f"/circles/{cid}/propose")
+        assert r.status_code == 200, r.text
+        proposal_ids.append(r.json()["proposal_id"])
+
+    # Pool all six, anchored on the first circle.
+    r = http.post("/pools/match", json={
+        "circle_id": circle_ids[0],
+        "proposal_id": proposal_ids[0],
+    })
+    assert r.status_code == 200, r.text
+    pool = r.json()
+    assert pool["trips_saved"] == 5
+
+    # The economics endpoint on the anchor circle reports the ₹225 saving.
+    r = http.get(f"/circles/{circle_ids[0]}/economics")
+    assert r.status_code == 200, r.text
+    econ = r.json()
+    assert econ["trips_saved"] == 5
+    assert econ["delivery_fees_saved"] == 225   # 5 × ₹45
+    assert econ["delivery_fee"] == 45
 
 def _propose(http, cid):
     r = http.post(f"/circles/{cid}/propose")

@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, status
 
 from app.api.errors import bad_request, not_found
+from app.logging_config import get_logger, metrics
 from app.models.schemas import (
     Circle,
     CircleCreate,
@@ -24,6 +25,7 @@ from app.services.economics import EconomicsCalculator
 from app.store.memory import MemoryStore, get_store
 
 router = APIRouter()
+log = get_logger("app.api.circles")
 
 
 def _utcnow() -> datetime:
@@ -38,6 +40,8 @@ def _utcnow() -> datetime:
 def create_circle(body: CircleCreate, store: MemoryStore = Depends(get_store)) -> Circle:
     """Create a circle (hostel, floor, group)."""
     rec = store.create_circle(body)
+    metrics().inc("circles_created")
+    log.info("circle created", extra={"circle_id": rec.circle_id, "hostel": rec.hostel})
     return Circle(
         circle_id=rec.circle_id,
         name=rec.name,
@@ -86,6 +90,11 @@ def signal(
         signal_at=now,
     )
     store.add_signal(circle_id, ack)
+    metrics().inc("signals_received")
+    log.info(
+        "signal received",
+        extra={"circle_id": circle_id, "member_id": body.member_id, "diet": body.diet},
+    )
 
     # Auto-register the member on the circle if not already present, so the
     # status endpoint can list who's in. A real product would have an explicit
@@ -126,13 +135,27 @@ def circle_status(circle_id: str, store: MemoryStore = Depends(get_store)) -> Ci
 @router.get("/circles/{circle_id}/economics", response_model=PoolEconomics)
 def circle_economics(
     circle_id: str,
+    delivery_fee: int | None = None,
+    co2_per_trip: float | None = None,
     store: MemoryStore = Depends(get_store),
 ) -> PoolEconomics:
     """Solo vs pooled cost model for this circle (and its pool, if matched).
 
     Returns the slide-4 numbers: cost/head solo vs pooled, saving/head and
     %, delivery fees avoided, and the CO₂ the saved trips represent.
+
+    Optional query params (Sun 13 — "economics model from real survey and
+    experiment numbers") let the caller re-run the model against measured
+    inputs instead of the default ₹45/0.5 kg assumptions::
+
+        GET /circles/{id}/economics?delivery_fee=38&co2_per_trip=0.42
+
+    Omitting both uses the documented defaults (see app.services.economics).
     """
     if store.get_circle(circle_id) is None:
         raise not_found("circle", circle_id)
-    return EconomicsCalculator(store).calculate(circle_id)
+    return EconomicsCalculator(
+        store,
+        delivery_fee=delivery_fee,
+        co2_per_trip=co2_per_trip,
+    ).calculate(circle_id)

@@ -12,11 +12,13 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 
 from app.api.errors import not_found
+from app.logging_config import get_logger, metrics
 from app.models.schemas import Suggestions
 from app.services.suggestions import SuggestionGenerator
 from app.store.memory import MemoryStore, get_store
 
 router = APIRouter()
+log = get_logger("app.api.suggestions")
 
 
 def _generator(store: MemoryStore = Depends(get_store)) -> SuggestionGenerator:
@@ -31,4 +33,10 @@ def suggestions(
     """Cross-sell cards for the circle: an Instamart add-on + a Dineout outing."""
     if get_store().get_circle(circle_id) is None:
         raise not_found("circle", circle_id)
-    return gen.generate(circle_id)
+    cards = gen.generate(circle_id)
+    metrics().inc("cross_sells_suggested")
+    log.info(
+        "cross-sell suggested",
+        extra={"circle_id": circle_id, "cards": len(cards.cards)},
+    )
+    return cards

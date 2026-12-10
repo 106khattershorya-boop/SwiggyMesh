@@ -76,7 +76,9 @@ def _give_proposal(store, cid):
 # --------------------------------------------------------------------------
 
 def test_constants_are_the_documented_assumptions():
-    assert DELIVERY_FEE == 40
+    # ₹45 matches the build plan's canonical 6-order worked example
+    # (6 × ₹45 = ₹270 → 1 pooled ₹45 delivery → ₹225 saved = 5 × ₹45).
+    assert DELIVERY_FEE == 45
     assert CO2_KG_PER_TRIP == 0.5
 
 

@@ -13,11 +13,13 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, status
 
 from app.api.errors import bad_request, not_found
+from app.logging_config import get_logger, metrics
 from app.models.schemas import Pool, PoolMatchIn, ProposalStatus
 from app.services.pooling import PoolMatcher
 from app.store.memory import MemoryStore, get_store
 
 router = APIRouter()
+log = get_logger("app.api.pools")
 
 
 def _matcher(store: MemoryStore = Depends(get_store)) -> PoolMatcher:
@@ -50,4 +52,17 @@ def match_pool(body: PoolMatchIn, matcher: PoolMatcher = Depends(_matcher)) -> P
             "This circle's proposal has no fit — can't pool an empty cart.",
         )
 
-    return matcher.match(body.circle_id, body.proposal_id, body.window_minutes)
+    pool = matcher.match(body.circle_id, body.proposal_id, body.window_minutes)
+    metrics().inc("pool_matches")
+    metrics().inc("trips_saved", pool.trips_saved)
+    log.info(
+        "pool matched",
+        extra={
+            "pool_id": pool.pool_id,
+            "anchor_circle": body.circle_id,
+            "member_count": pool.member_count,
+            "trips_saved": pool.trips_saved,
+            "gate_point": pool.gate_point,
+        },
+    )
+    return pool
