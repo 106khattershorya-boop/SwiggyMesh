@@ -288,3 +288,106 @@ def generate_pkce_from_verifier(verifier: str) -> Tuple[str, str]:
         .decode("ascii")
     )
     return verifier, challenge
+
+
+# --------------------------------------------------------------------------
+# One-time setup CLI:   python -m app.tools.swiggy_auth <register|login|status|logout>
+# --------------------------------------------------------------------------
+
+def _cli_login(auth: "SwiggyAuth") -> None:
+    """Browser login: starts a one-shot local server on the redirect URI,
+    opens Swiggy's login page, receives ?code=..., exchanges it, saves tokens.
+
+    Stop the FastAPI server first if it is using the same port as the
+    redirect URI (default :8000); tokens are saved to a file, so the server
+    can be started again afterwards.
+    """
+    import threading
+    import webbrowser
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    from urllib.parse import parse_qs, urlparse
+
+    if not auth.client_id:
+        print("No SWIGGY_CLIENT_ID set — registering a client first...")
+        auth.client_id = auth.register_client()
+        print(f"  client_id = {auth.client_id}")
+        print("  (add SWIGGY_CLIENT_ID to .env so the server can refresh tokens)")
+
+    redirect = urlparse(auth.redirect_uri)
+    host, port = redirect.hostname or "localhost", redirect.port or 80
+    verifier, _ = generate_pkce()
+    state = secrets.token_urlsafe(16)
+    url, _ = auth.authorize_url(verifier, state)
+    got: dict = {}
+    done = threading.Event()
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            q = parse_qs(urlparse(self.path).query)
+            if urlparse(self.path).path != redirect.path:
+                self.send_response(404); self.end_headers(); return
+            got.update({k: v[0] for k, v in q.items()})
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write("<h3>Swiggy login complete. You can close this tab.</h3>".encode())
+            done.set()
+
+        def log_message(self, *a):  # silence request logs
+            pass
+
+    try:
+        server = HTTPServer((host, port), Handler)
+    except OSError as e:
+        raise SystemExit(
+            f"Can't listen on {host}:{port} ({e}). Stop the backend server (it uses this port) "
+            "and try again, or set SWIGGY_REDIRECT_URI to a free port, e.g. "
+            "http://localhost:8765/callback, and re-register (clear SWIGGY_CLIENT_ID)."
+        )
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    print("Opening your browser to log in with your Swiggy phone number + OTP...")
+    print(f"If it doesn't open, paste this URL:\n{url}\n")
+    webbrowser.open(url)
+    if not done.wait(timeout=300):
+        server.shutdown()
+        raise SystemExit("Timed out waiting for the Swiggy redirect (5 min).")
+    server.shutdown()
+    if got.get("state") != state:
+        raise SystemExit("State mismatch — aborting (possible CSRF).")
+    if "code" not in got:
+        raise SystemExit(f"Swiggy returned an error: {got}")
+    record = auth.exchange_code(got["code"], verifier)
+    record.client_id = auth.client_id
+    auth.store.save(record)
+    print(f"Logged in. Token saved to {auth.store.path}; valid ~{int((record.expires_at - time.time()) / 3600)} h.")
+    print("Never commit that file. Next: python -m app.tools.live_probe")
+
+
+def main(argv: Optional[list] = None) -> None:
+    import sys
+
+    args = list(sys.argv[1:] if argv is None else argv)
+    cmd = args[0] if args else "help"
+    auth = SwiggyAuth()
+    if cmd == "register":
+        cid = auth.register_client()
+        print(f"client_id = {cid}\nAdd to .env:  SWIGGY_CLIENT_ID={cid}")
+    elif cmd == "login":
+        _cli_login(auth)
+    elif cmd == "status":
+        rec = auth.store.load()
+        if rec is None:
+            print("No stored token. Run: python -m app.tools.swiggy_auth login")
+        else:
+            hours = (rec.expires_at - time.time()) / 3600
+            print(f"Token present, client_id={rec.client_id or '(none)'}, "
+                  f"{'expired' if hours <= 0 else f'expires in {hours:.1f} h'}.")
+    elif cmd == "logout":
+        auth.store.clear()
+        print("Token deleted.")
+    else:
+        print("Usage: python -m app.tools.swiggy_auth <register|login|status|logout>")
+
+
+if __name__ == "__main__":
+    main()

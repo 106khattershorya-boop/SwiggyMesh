@@ -189,7 +189,7 @@ class SwiggyMCPClient:
             token = self._refresh_token()
             headers = {"Authorization": f"Bearer {token}"}
             try:
-                return await self._do_live_call(streamablehttp_client, ClientSession, url, headers, tool_name, arguments)
+                return await self._do_live_call(streamable_http_client, ClientSession, url, headers, tool_name, arguments)
             except _ReauthNeeded as e:
                 raise SwiggyMCPError(
                     "Swiggy rejected the token after refresh. Re-run "
@@ -416,6 +416,8 @@ class SwiggyMCPClient:
             "to_pay": cart["pricing"]["to_pay"],
             "paymentMethod": payment_method,
             "placed_at": _now_iso(),
+            "placed_ts": time.time(),
+            "riderLabel": f"Rider RA-{int(order_id[-3:], 16) % 900 + 100}",
             "mode": "simulated",
             # Seed timeline for track_food_order
             "timeline": [
@@ -425,26 +427,40 @@ class SwiggyMCPClient:
         _SEED_ORDERS[order_id] = record
         return record
 
+    # Simulated delivery progression: one stage every ``seed_track_step_seconds``.
+    _SEED_STAGES = [
+        ("PLACED", 32),
+        ("ACCEPTED", 26),
+        ("PREPARING", 18),
+        ("PICKED_UP", 8),
+        ("DELIVERED", 0),
+    ]
+
     def _seed_track_food_order(self, order_id: str) -> Dict[str, Any]:
         rec = _SEED_ORDERS.get(order_id)
         if rec is None:
-            # Fall back to a generic 5-stage timeline so the tracking screen
-            # always has something to render in seed mode.
+            # Unknown order id: render a generic mid-journey state so the
+            # tracking screen always has something to show in seed mode.
             return {
                 "orders": [{
                     "orderId": order_id,
                     "orderStatus": "PREPARING",
-                    "etaText": "35-45 min",
+                    "etaText": "18 min",
                     "mode": "simulated",
                 }],
             }
+        step = max(0.1, float(get_settings().seed_track_step_seconds))
+        elapsed = max(0.0, time.time() - rec.get("placed_ts", time.time()))
+        idx = min(int(elapsed // step), len(self._SEED_STAGES) - 1)
+        status, eta = self._SEED_STAGES[idx]
         return {
             "orders": [{
                 "orderId": order_id,
-                "orderStatus": rec["timeline"][-1]["status"].upper(),
-                "etaText": rec["timeline"][-1]["eta_text"],
+                "orderStatus": status,
+                "etaText": f"{eta} min",
+                "riderLabel": rec.get("riderLabel") if idx >= 1 else None,
+                "gatePoint": rec.get("gatePoint"),
                 "mode": "simulated",
-                "timeline": rec["timeline"],
             }],
         }
 

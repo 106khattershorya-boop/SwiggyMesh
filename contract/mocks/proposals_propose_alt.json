@@ -1,0 +1,117 @@
+{
+  "proposal_id": "p_001",
+  "circle_id": "c_h1_late_night",
+  "status": "pending",
+  "restaurant": "Sri Udupi Park",
+  "restaurant_id": "r9",
+  "items": [
+    {
+      "name": "Idli Sambar (3 pc)",
+      "quantity": 2,
+      "price": 60,
+      "diet": "veg",
+      "assigned_to": [
+        "u1",
+        "u5"
+      ]
+    },
+    {
+      "name": "Vada Sambar (3 pc)",
+      "quantity": 2,
+      "price": 70,
+      "diet": "veg",
+      "assigned_to": [
+        "u3",
+        "u6"
+      ]
+    },
+    {
+      "name": "Masala Dosa",
+      "quantity": 1,
+      "price": 80,
+      "diet": "veg",
+      "assigned_to": [
+        "u2"
+      ]
+    },
+    {
+      "name": "Rava Idli (2 pc)",
+      "quantity": 1,
+      "price": 75,
+      "diet": "veg",
+      "assigned_to": [
+        "u4"
+      ]
+    }
+  ],
+  "total": 415,
+  "share_per_member": [
+    {
+      "member_id": "u1",
+      "share": 60,
+      "items": [
+        "Idli Sambar (3 pc)"
+      ]
+    },
+    {
+      "member_id": "u2",
+      "share": 80,
+      "items": [
+        "Masala Dosa"
+      ]
+    },
+    {
+      "member_id": "u3",
+      "share": 70,
+      "items": [
+        "Vada Sambar (3 pc)"
+      ]
+    },
+    {
+      "member_id": "u4",
+      "share": 75,
+      "items": [
+        "Rava Idli (2 pc)"
+      ]
+    },
+    {
+      "member_id": "u5",
+      "share": 60,
+      "items": [
+        "Idli Sambar (3 pc)"
+      ]
+    },
+    {
+      "member_id": "u6",
+      "share": 70,
+      "items": [
+        "Vada Sambar (3 pc)"
+      ]
+    }
+  ],
+  "eta_min": 28,
+  "why_fits": [
+    {
+      "reason": "6/6 members within budget (₹69/head ≤ ₹200 max)",
+      "kind": "budget"
+    },
+    {
+      "reason": "Pure veg kitchen — covers eggetarian, jain, non_veg, veg diets",
+      "kind": "diet"
+    },
+    {
+      "reason": "Avg ₹69/head, ₹31 below the solo price-for-two split",
+      "kind": "price"
+    },
+    {
+      "reason": "Prep 14 min + ride 14 min = 28 min, within the 30-min tightest limit (borderline)",
+      "kind": "time"
+    }
+  ],
+  "alternative": {
+    "restaurant": "Wow! Momo",
+    "reason": "₹108/head, Tibetan alternative",
+    "restaurant_id": "r6"
+  },
+  "created_at": "2026-12-11T22:08:00"
+}

@@ -76,35 +76,63 @@ def _llm() -> LLMClient:
 _INTAKE_SYSTEM = (
     "You are the intake node of a campus food-ordering agent. "
     "Extract the member's dietary preference, budget (rupees, integer), "
-    "time limit (minutes, integer), and craving (a food word or null) "
-    "from their message. "
+    "time limit (minutes from now, integer) and craving (a food word or null) "
+    "from the conversation. If they give a clock time, convert it to minutes "
+    "from the reference time given below. "
     "Reply with ONLY a JSON object: "
     '{"diet": "veg|non_veg|eggetarian|jain", "budget": int, '
-    '"time_limit_min": int, "craving": str|null, "confidence": "high|low"}. '
-    "If a field is missing or ambiguous, set confidence to 'low' and omit "
-    "the missing field. Do not invent values."
+    '"time_limit_min": int, "craving": str|null}. '
+    "Omit any field the member has not given. Do not invent values."
 )
+
+
+def _user_texts(state: AgentState) -> list:
+    return [m["content"] for m in state.get("messages", []) if m.get("role") == "user" and m.get("content")]
 
 
 async def intake_node(state: AgentState) -> Dict[str, Any]:
     """Extract structured preferences from the member's free-text message.
 
-    If the LLM's extraction is incomplete (low confidence, missing fields),
-    set a clarifying question and stay on INTAKE. Otherwise commit the
-    signal to the store and advance to RETRIEVE.
+    Numbers and diet come from deterministic rules (``agent.parse``) over the
+    whole conversation so far; the LLM only fills gaps (e.g. a craving) and its
+    numbers are sanity-checked. Fields the member already signalled earlier
+    are reused. If something is still missing, ask for exactly that.
     """
     user_msg = state.get("user_message", "")
     if not user_msg:
-        # No new message — if we already have a pending question answered,
-        # the caller put the answer in user_message. Empty means nothing to do.
         return {"step": AgentStep.INTAKE, "reply": "What would you like to order tonight?"}
 
-    try:
-        prefs = _llm().chat_json(user_msg, system=_INTAKE_SYSTEM)
-    except Exception as e:
-        # LLM failed — fall back to keyword parsing so the journey still works.
-        prefs = _heuristic_extract(user_msg)
-        state["error"] = f"LLM extraction failed ({e}); used heuristic."
+    from app.agent.parse import parse_preferences, sane
+
+    circle = _store().get_circle(state["circle_id"])
+    ref = getattr(circle, "created_at", None) if circle else None
+    if ref is None or not hasattr(ref, "replace"):
+        ref = datetime.now(timezone.utc)
+    texts = _user_texts(state) or [user_msg]
+    rules = parse_preferences(texts, ref)
+
+    llm_prefs: dict = {}
+    if not (rules.get("diet") and rules.get("budget") and rules.get("time_limit_min")):
+        try:
+            convo = "\n".join(f"Member: {t}" for t in texts)
+            prompt = f"Reference time (now): {ref.strftime('%H:%M')}\n{convo}"
+            llm_prefs = sane(_llm().chat_json(prompt, system=_INTAKE_SYSTEM) or {})
+            if llm_prefs.get("diet") not in ("veg", "non_veg", "eggetarian", "jain"):
+                llm_prefs.pop("diet", None)
+        except Exception as e:  # noqa: BLE001 — rules alone can still complete the turn
+            state["error"] = f"LLM extraction failed ({e}); used rules only."
+
+    # Earlier signal of this member (so "under 120" alone just updates budget).
+    prior = {}
+    if circle:
+        for sg in circle.signals:
+            if sg.member_id == state["member_id"]:
+                prior = {"diet": sg.diet.value, "budget": sg.budget,
+                         "time_limit_min": sg.time_limit_min, "craving": sg.craving}
+    # Precedence: explicit rules > LLM > earlier signal.
+    prefs = {**{k: v for k, v in prior.items() if v is not None},
+             **llm_prefs, **rules}
+    prefs["confidence"] = "high"
 
     diet = prefs.get("diet")
     budget = prefs.get("budget")
@@ -126,11 +154,18 @@ async def intake_node(state: AgentState) -> Dict[str, Any]:
     if time_limit is None or time_limit <= 0:
         missing.append("time limit")
 
-    if missing or confidence == "low":
+    if missing:
+        have = []
+        if diet_enum is not None:
+            have.append(diet_enum.value)
+        if budget:
+            have.append(f"₹{budget}")
+        if time_limit:
+            have.append(f"{time_limit} min")
         question = (
-            f"Before I find you food, I need a couple of things: "
-            f"{', '.join(missing) if missing else 'could you confirm those details?'}. "
-            f"What's your diet, budget, and how soon do you need it?"
+            (f"Got {', '.join(have)}. " if have else "")
+            + f"I still need your {' and '.join(missing)} — "
+            + "for example: \"veg, under ₹150, within 40 min\"."
         )
         _push_message(state, "assistant", question)
         return {
@@ -262,7 +297,9 @@ async def optimise_node(state: AgentState) -> Dict[str, Any]:
 
     if proposal.status == ProposalStatus.NO_FIT:
         reason = proposal.why_fits[0].reason if proposal.why_fits else "no fit"
-        msg = f"Sorry — I couldn't find a restaurant that works for everyone. ({reason})"
+        msg = f"Sorry — I couldn't find a restaurant that works for everyone. {reason}"
+        if state.get("reply"):
+            msg = f"{state['reply']}\n\n{msg}"
         _push_message(state, "assistant", msg)
         return {
             "step": AgentStep.DONE,

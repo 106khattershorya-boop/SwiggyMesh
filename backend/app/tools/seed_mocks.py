@@ -15,12 +15,19 @@ them back as a connected story:
 
     Aanya taps "I'm in" in Hostel H1 · Late Night (6 members total)
     → 6 members signal budget ₹100–200, mixed diets, "food by 10:45"
-    → agent proposes Paratha Junction + combined cart, ₹148/head avg
+    → the REAL proposal solver picks Wow! Momo: every member gets a dish that
+      fits their diet and budget (non-veg members get non-veg momos)
     → all 6 approve their shares
-    → pool matched with Room 214 (same hostel, same window)
-    → 1 rider, 1 gate hand-off, trips_saved = 5
+    → pool matched with the Floor-2 circle (same hostel, same window):
+      9 students, 1 rider, 1 gate hand-off, trips_saved = 8
     → order placed (simulated), 5-stage timeline
     → 1 Instamart card + 1 Dineout card
+    → economics (three-sided, assumed constants) and one agent turn
+
+The proposal, pool, order, track, suggestions, economics and agent mocks are
+captured from the real backend running the demo seed in seed/stub mode, so
+they can never drift from what the API returns. Ids and timestamps are
+normalised to fixed values to keep the committed JSON stable.
 
 Run from the backend/ directory::
 
@@ -125,53 +132,6 @@ def mock_circles_status() -> s.CircleStatus:
     )
 
 
-def mock_proposals_propose() -> s.Proposal:
-    # Paratha Junction wins: pure-veg (covers veg+eggetarian+jain), under
-    # everyone's budget, prep time fits the tightest 30-min limit.
-    items = [
-        s.ProposalItem(name="Aloo Paratha",   quantity=4, price=70, diet=s.Diet.VEG, assigned_to=["u1", "u3", "u5"]),
-        s.ProposalItem(name="Paneer Paratha", quantity=3, price=90, diet=s.Diet.VEG, assigned_to=["u1", "u4"]),
-        s.ProposalItem(name="Mixed Veg Paratha", quantity=2, price=95, diet=s.Diet.VEG, assigned_to=["u2", "u6"]),
-        s.ProposalItem(name="Curd (200g)",    quantity=3, price=30, diet=s.Diet.VEG, assigned_to=[]),
-        s.ProposalItem(name="Pickle",         quantity=2, price=20, diet=s.Diet.VEG, assigned_to=[]),
-    ]
-    total = sum(i.price * i.quantity for i in items)  # 280 + 270 + 190 + 90 + 40 = 870
-
-    # Deterministic split — last member absorbs the rounding remainder.
-    # 870 / 6 = 145 exactly, so no remainder here; shares stay clean.
-    per_head = total // 6  # 145
-    shares = [
-        s.SharePerMember(member_id=m["member_id"], share=per_head, items=["Aloo Paratha", "Paneer Paratha"])
-        for m in MEMBERS
-    ]
-    # u5 (Jain, lowest budget ₹100) can't afford ₹145 in the strict model —
-    # but the demo shows the group covering it. We flag it in why_fits.
-    # For the mock, keep shares equal so the worked-example maths stays clean.
-
-    return s.Proposal(
-        proposal_id=PROPOSAL_ID,
-        circle_id=CIRCLE_ID,
-        status=s.ProposalStatus.PENDING,
-        restaurant="Paratha Junction",
-        restaurant_id="r1",
-        items=items,
-        total=total,
-        share_per_member=shares,
-        eta_min=32,
-        why_fits=[
-            s.WhyFits(reason="6/6 members within budget (₹145/head ≤ ₹180 max)", kind="budget"),
-            s.WhyFits(reason="Pure veg kitchen — covers veg, eggetarian and jain diets", kind="diet"),
-            s.WhyFits(reason="Avg ₹145/head, ₹10 below the next cheapest option", kind="price"),
-            s.WhyFits(reason="Prep 18 min + ride 14 min = 32 min, within the 30-min tightest limit (borderline)", kind="time"),
-        ],
-        alternative=s.Alternative(
-            restaurant="Wow! Momo",
-            reason="Cheaper (₹110/head) but doesn't cover the jain member's craving",
-        ),
-        created_at=SCENARIO_AT + timedelta(minutes=3),
-    )
-
-
 def mock_proposals_approve() -> s.ApproveAck:
     return s.ApproveAck(
         proposal_id=PROPOSAL_ID,
@@ -180,71 +140,101 @@ def mock_proposals_approve() -> s.ApproveAck:
     )
 
 
-def mock_pools_match() -> s.Pool:
-    # Pool with Room 214 (Priya's room) as the second room. Same hostel H1,
-    # overlapping window. 6 separate orders → 1 pooled trip = 5 saved.
-    return s.Pool(
-        pool_id=POOL_ID,
-        rooms=["111", "108", "214", "215", "201", "301"],
-        gate_point="H1 Gate A",
-        trips_saved=5,
-        member_count=6,
-        total=870,
-        matched_at=SCENARIO_AT + timedelta(minutes=4),
+# --------------------------------------------------------------------------
+# Real-flow captures (proposal → pool → order → track → suggestions → economics
+# → agent). Run once against the demo seed and cached for the build.
+# --------------------------------------------------------------------------
+
+def _capture_real_flow() -> dict[str, dict]:
+    """Drive the hero journey through the real API (demo seed, seed MCP, stub LLM)."""
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+    from app.services.demo_seed import seed_demo_state
+    from app.store.memory import get_store
+    from app.tools import llm_client as _llm
+    from app.config import get_settings
+    from app.services.suggestions import SuggestionGenerator
+    from app.tools.mcp_client import _SEED_ORDERS, reset_seed_state
+
+    get_store().reset()
+    reset_seed_state()
+    seed_demo_state()
+    _llm._client = _llm.LLMClient(mode="stub")  # deterministic agent text
+
+    c = TestClient(app)  # no context manager → lifespan (and its reseed) not run
+    out: dict[str, dict] = {}
+
+    prop = c.post(f"/circles/{CIRCLE_ID}/propose").json()
+    # The alternative ("switch to Sri Udupi Park") — then re-propose the
+    # original so the stored proposal (used by approve/pool) is the base one.
+    alt_id = (prop.get("alternative") or {}).get("restaurant_id")
+    alt = c.post(f"/circles/{CIRCLE_ID}/propose", json={"restaurant_id": alt_id}).json() if alt_id else None
+    prop = c.post(f"/circles/{CIRCLE_ID}/propose").json()
+    pid = prop["proposal_id"]
+    for m in MEMBERS:
+        c.post(f"/proposals/{pid}/approve", json={"member_id": m["member_id"], "approved": True})
+    menus = {}
+    for rid in {prop["restaurant_id"], (alt or {}).get("restaurant_id")} - {None}:
+        menus[f"menu_{rid}"] = c.get(f"/restaurants/{rid}/menu").json()
+    pool = c.post("/pools/match", json={"circle_id": CIRCLE_ID, "proposal_id": pid}).json()
+    placed = c.post(f"/orders/{pool['pool_id']}/place").json()
+    # Show the tracking mock mid-journey (preparing): age the simulated order
+    # by two stages so the capture is deterministic.
+    step = get_settings().seed_track_step_seconds
+    _SEED_ORDERS[placed["order_id"]]["placed_ts"] -= 2 * step + 0.5
+    track = c.get(f"/orders/{placed['order_id']}/track").json()
+    sugg = SuggestionGenerator(get_store()).generate(CIRCLE_ID, now=SCENARIO_AT).model_dump(mode="json")
+    econ = c.get(f"/circles/{CIRCLE_ID}/economics").json()
+    # A fresh agent turn on a fresh seed so the circle isn't already ordered.
+    get_store().reset()
+    reset_seed_state()
+    seed_demo_state()
+    agent = c.post(
+        f"/circles/{CIRCLE_ID}/agent",
+        json={"member_id": "u1", "message": "veg, under 150, food by 10:45", "history": []},
+    ).json()
+
+    # ---- normalise ids / timestamps so regenerating yields identical files
+    def iso(minutes: int) -> str:
+        return (SCENARIO_AT + timedelta(minutes=minutes)).isoformat()
+
+    def fix_proposal(p: dict | None) -> None:
+        if p:
+            p["proposal_id"] = PROPOSAL_ID
+            p["created_at"] = iso(3)
+
+    fix_proposal(prop)
+    fix_proposal(alt)
+    pool["matched_at"] = iso(4)
+    placed["order_id"] = ORDER_ID
+    for e in track["events"]:
+        e["occurred_at"] = iso(5 + 2 * track["events"].index(e))
+    track["order_id"] = ORDER_ID
+    track["rider_label"] = "Rider RA-214"
+    fix_proposal(agent.get("proposal"))
+    if agent.get("order_id"):
+        agent["order_id"] = ORDER_ID
+    out.update(
+        proposals_propose=prop, proposals_propose_alt=alt, pools_match=pool, orders_place=placed,
+        orders_track=track, suggestions=sugg, circle_economics=econ,
+        agent_turn=agent,
     )
+    out.update(menus)
+    return out
 
 
-def mock_orders_place() -> s.PlaceAck:
-    return s.PlaceAck(
-        order_id=ORDER_ID,
-        pool_id=POOL_ID,
-        status="placed",
-        mode=s.OrderMode.SIMULATED,  # prototype — order placement is simulated
-    )
-
-
-def mock_orders_track() -> s.TrackTimeline:
-    stages = [
-        (s.TripStage.PLACED,            "Order placed",            32, SCENARIO_AT + timedelta(minutes=5)),
-        (s.TripStage.ACCEPTED,          "Restaurant accepted",     30, SCENARIO_AT + timedelta(minutes=6)),
-        (s.TripStage.PREPARING,         "Food being prepared",     22, SCENARIO_AT + timedelta(minutes=8)),
-        (s.TripStage.PICKED_UP,         "Rider picked up the order", 12, SCENARIO_AT + timedelta(minutes=26)),
-        (s.TripStage.DELIVERED_AT_GATE, "Delivered at H1 Gate A",  0,  SCENARIO_AT + timedelta(minutes=38)),
-    ]
-    return s.TrackTimeline(
-        order_id=ORDER_ID,
-        current_stage=s.TripStage.PREPARING,
-        eta_min=22,
-        rider_label="Rider RA-214",
-        gate_point="H1 Gate A",
-        events=[
-            s.TrackEvent(stage=st, label=lbl, eta_min=eta, occurred_at=at)
-            for st, lbl, eta, at in stages
-        ],
-        mode=s.OrderMode.SIMULATED,
-    )
-
-
-def mock_suggestions() -> s.Suggestions:
-    return s.Suggestions(
-        circle_id=CIRCLE_ID,
-        cards=[
-            s.CrossSellCard(
-                kind="instamart",
-                title="Midnight chips & dip",
-                subtitle="Add to your pooled order — arrives with the rider",
-                price=60,
-                cta="Add snacks",
-            ),
-            s.CrossSellCard(
-                kind="dineout",
-                title="Weekend outing at Campus Café",
-                subtitle="10% off for the H1 circle this Saturday",
-                price=None,
-                cta="Reserve",
-            ),
-        ],
-    )
+_REAL_MODELS = {
+    "menu": s.RestaurantMenuOut,
+    "proposals_propose": s.Proposal,
+    "proposals_propose_alt": s.Proposal,
+    "pools_match": s.Pool,
+    "orders_place": s.PlaceAck,
+    "orders_track": s.TrackTimeline,
+    "suggestions": s.Suggestions,
+    "circle_economics": s.PoolEconomics,
+    "agent_turn": s.AgentTurnOut,
+}
 
 
 # Map of mock name → builder. GET /mocks/{name} serves these.
@@ -252,13 +242,11 @@ MOCKS: dict[str, Any] = {
     "circles_create":      mock_circles_create,
     "circles_signal":      mock_circles_signal,
     "circles_status":      mock_circles_status,
-    "proposals_propose":   mock_proposals_propose,
     "proposals_approve":   mock_proposals_approve,
-    "pools_match":         mock_pools_match,
-    "orders_place":        mock_orders_place,
-    "orders_track":        mock_orders_track,
-    "suggestions":         mock_suggestions,
 }
+# Captured from the real backend (see _capture_real_flow): proposals_propose,
+# pools_match, orders_place, orders_track, suggestions, circle_economics,
+# agent_turn. 11 mocks in total.
 
 
 def build_all() -> dict[str, dict]:
@@ -269,7 +257,11 @@ def build_all() -> dict[str, dict]:
         # Round-trip through the model so the dumped dict is exactly what the
         # API would return (enums as strings, datetimes as ISO, etc.).
         out[name] = instance.model_dump(mode="json")
-    return out
+    for name, payload in _capture_real_flow().items():
+        # Validate against the contract model, then dump the validated shape.
+        model = _REAL_MODELS["menu"] if name.startswith("menu_") else _REAL_MODELS[name]
+        out[name] = model.model_validate(payload).model_dump(mode="json")
+    return dict(sorted(out.items()))
 
 
 def write_all(output_dir: Path) -> int:

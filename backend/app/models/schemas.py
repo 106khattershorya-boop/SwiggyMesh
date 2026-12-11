@@ -154,6 +154,32 @@ class CircleStatus(ContractBase):
     signals: List[SignalAck] = Field(default_factory=list)
     is_open: bool = Field(..., description="True if the pooling window is still open")
     window_closes_at: Optional[datetime] = None
+    server_time: Optional[datetime] = Field(
+        None, description="Server clock at response time, so clients can show a countdown without trusting their own clock"
+    )
+
+
+# --------------------------------------------------------------------------
+# Restaurant menu (for the 'View menu' screen)
+# --------------------------------------------------------------------------
+
+class MenuItemOut(ContractBase):
+    item_id: str
+    name: str
+    price: int
+    diet: Diet
+
+
+class RestaurantMenuOut(ContractBase):
+    restaurant_id: str
+    name: str
+    cuisine: str = ""
+    is_veg: bool = False
+    price_for_two: int = 0
+    prep_time_min: int = 0
+    eta_min: int = Field(0, description="prep time + ride, as used by the proposal solver")
+    tags: List[str] = Field(default_factory=list)
+    items: List[MenuItemOut] = Field(default_factory=list)
 
 
 # --------------------------------------------------------------------------
@@ -198,6 +224,20 @@ class Alternative(ContractBase):
 
     restaurant: str
     reason: str = Field(..., description="Why this is a good fallback")
+    restaurant_id: Optional[str] = Field(
+        None, description="Pass to POST /circles/{id}/propose to switch to this restaurant"
+    )
+
+
+class ProposeIn(ContractBase):
+    """Optional body for POST /circles/{circle_id}/propose."""
+
+    restaurant_id: Optional[str] = Field(
+        None, description="Build the proposal around this restaurant (e.g. the alternative)"
+    )
+    exclude: List[str] = Field(
+        default_factory=list, description="Restaurant ids to skip ('give me another option')"
+    )
 
 
 class Proposal(ContractBase):
@@ -335,6 +375,14 @@ class Suggestions(ContractBase):
 # --------------------------------------------------------------------------
 
 
+class EconomicsLine(ContractBase):
+    """One bar of the slide-4 waterfall (who gains or loses, and how much)."""
+
+    party: str = Field(..., description="student | rider | swiggy | planet")
+    label: str = Field(..., description="Short label, e.g. 'Delivery fees saved'")
+    amount: float = Field(..., description="Rupees (or kg CO2 for party=planet); negative = cost")
+
+
 class PoolEconomics(ContractBase):
     """Response for GET /circles/{circle_id}/economics.
 
@@ -375,6 +423,35 @@ class PoolEconomics(ContractBase):
     # Human-readable headline for the slide.
     headline: str = Field(
         ..., description="e.g. 'Pool 9 students → save ₹120/head, 8 trips, 4 kg CO₂'"
+    )
+
+    # --- Three-sided economics (rider + Swiggy + student discount) --------
+    # Every figure below is derived from the labelled assumptions in
+    # ``assumptions`` — replace them with measured numbers from the
+    # one-floor pooling experiment before the final pitch.
+    student_discount_total: int = Field(
+        0, ge=0, description="Pool promo given to the group (₹), % of food total"
+    )
+    student_discount_per_head: int = Field(0, ge=0)
+    total_saving_per_head: int = Field(
+        0, ge=0, description="saving_per_head + student_discount_per_head"
+    )
+    rider_solo_earnings: int = Field(0, ge=0, description="Rider pay if every order were a separate trip")
+    rider_pooled_earnings: int = Field(0, ge=0, description="Rider pay for the one pooled trip incl. batch bonus")
+    rider_batch_bonus: int = Field(0, ge=0, description="Extra pay for batching extra orders into one trip")
+    rider_solo_hourly: int = Field(0, ge=0, description="Rider ₹/hour doing separate single-order trips")
+    rider_pooled_hourly: int = Field(0, ge=0, description="Rider ₹/hour on the one pooled trip (frees time for more orders)")
+    swiggy_solo_net_margin: int = Field(0, description="Swiggy net margin if every member ordered alone (₹)")
+    swiggy_pooled_net_margin: int = Field(0, description="Swiggy net margin for the pooled order (₹)")
+    swiggy_margin_delta: int = Field(0, description="pooled − solo; positive = Swiggy earns more by pooling")
+    waterfall: List[EconomicsLine] = Field(
+        default_factory=list, description="Ordered bars for the slide-4 waterfall"
+    )
+    assumptions: Dict[str, float] = Field(
+        default_factory=dict, description="Constants used (assumed until measured)"
+    )
+    inputs_are_assumed: bool = Field(
+        True, description="True until the constants are replaced with measured values"
     )
 
 

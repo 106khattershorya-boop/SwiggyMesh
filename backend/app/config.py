@@ -29,14 +29,35 @@ class Settings(BaseSettings):
     # "mock" = return canned contract/mocks/*.json (no logic).
     mcp_mode: str = "seed"
 
-    # LLM mode for the M7 agent: "live" = call z-ai chat CLI, "stub" = use
-    # deterministic canned replies (tests/offline), "auto" = stub if the
-    # CLI is missing, else live. The agent's graph logic is identical in
-    # all modes — only the conversational text comes from the LLM.
+    # LLM mode for the M7 agent:
+    #   "live" = always call the configured provider (errors surface),
+    #   "stub" = deterministic canned replies (tests / offline),
+    #   "auto" = live when an API key is configured (or the legacy z-ai CLI
+    #            exists), otherwise stub. GET / reports which one is active.
+    # The agent's graph logic is identical in all modes — only the
+    # conversational text comes from the LLM.
     llm_mode: str = "auto"
+
+    # Provider for live mode: "anthropic" | "openai" (any OpenAI-compatible
+    # endpoint: OpenAI, Groq, OpenRouter, Gemini's OpenAI endpoint, local
+    # Ollama...) | "zai" (legacy CLI) | "auto" (infer from the key / base URL).
+    llm_provider: str = "auto"
+    llm_api_key: str = ""
+    llm_model: str = ""  # empty → a sensible default per provider
+    llm_base_url: str = ""  # empty → the provider's default
+    llm_timeout: float = 45.0
+    llm_max_tokens: int = 600
 
     # when true, fixed seeds + cached proposal → repeatable demo video
     demo_mode: bool = False
+
+    # Seed/simulated mode: seconds each tracking stage lasts, so the tracking
+    # screen visibly advances placed → accepted → preparing → picked_up →
+    # delivered. 8s × 5 stages ≈ 40 s for a demo take. Ignored in live mode.
+    seed_track_step_seconds: float = 8.0
+
+    # Enables POST /dev/reset outside DEMO_MODE (never enable in production).
+    enable_dev_routes: bool = False
 
     # comma-separated list of allowed frontend origins (kept as a raw string so
     # pydantic-settings does not try to JSON-parse it from the .env file)
@@ -61,6 +82,14 @@ class Settings(BaseSettings):
 
     # Request timeout for live MCP calls, in seconds.
     swiggy_request_timeout: float = 30.0
+
+    # Safety: live mode places REAL cash-on-delivery orders. Placing is refused
+    # unless this is true, so a stray click during testing can't order food.
+    swiggy_allow_live_orders: bool = False
+
+    # Allow the frontend from a phone/laptop on the same Wi-Fi (private-network
+    # origins such as http://192.168.x.x:5173). Prototype convenience only.
+    cors_allow_lan: bool = True
 
     @field_validator("mcp_mode")
     @classmethod

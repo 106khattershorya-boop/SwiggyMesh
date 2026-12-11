@@ -1,0 +1,19 @@
+{
+  "circle_id": "c_h1_late_night",
+  "cards": [
+    {
+      "kind": "instamart",
+      "title": "Cold coffee can",
+      "subtitle": "For the wait — arrives with the rider",
+      "price": 55,
+      "cta": "Add snacks"
+    },
+    {
+      "kind": "dineout",
+      "title": "Weekend outing at The Mess Table",
+      "subtitle": "15% off for the H1 circle this weekend",
+      "price": null,
+      "cta": "Reserve"
+    }
+  ]
+}

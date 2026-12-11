@@ -14,7 +14,10 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 from app.config import get_settings
-from app.models.schemas import Diet, MemberRef, SignalAck
+from app.models.schemas import (
+    Alternative, Diet, MemberRef, Proposal, ProposalItem, ProposalStatus,
+    SharePerMember, SignalAck, WhyFits,
+)
 from app.store.memory import CircleRecord, get_store
 
 # Fixed demo timestamp — Friday 11 Dec 2026, 22:05. Same as the mock generator.
@@ -110,6 +113,74 @@ def _build_demo_pool_record() -> CircleRecord:
     )
 
 
+def _build_partner_proposal() -> Proposal:
+    """Deterministic proposal for the pool partner (same restaurant as the hero
+    circle's winning proposal, Wow! Momo), so the pooled order has a real cart
+    and the pool total / member count / economics all describe the same people.
+    """
+    items = [
+        ProposalItem(name="Fried Veg Momos (6 pc)", quantity=1, price=110, diet=Diet.VEG, assigned_to=["p1"]),
+        ProposalItem(name="Steamed Chicken Momos (6 pc)", quantity=1, price=130, diet=Diet.NON_VEG, assigned_to=["p2"]),
+        ProposalItem(name="Steamed Veg Momos (6 pc)", quantity=1, price=90, diet=Diet.VEG, assigned_to=["p3"]),
+    ]
+    return Proposal(
+        proposal_id="p_demo_floor2",
+        circle_id=DEMO_POOL_CIRCLE_ID,
+        status=ProposalStatus.PENDING,
+        restaurant="Wow! Momo",
+        restaurant_id="r6",
+        items=items,
+        total=330,
+        share_per_member=[
+            SharePerMember(member_id="p1", share=110, items=["Fried Veg Momos (6 pc)"]),
+            SharePerMember(member_id="p2", share=130, items=["Steamed Chicken Momos (6 pc)"]),
+            SharePerMember(member_id="p3", share=90, items=["Steamed Veg Momos (6 pc)"]),
+        ],
+        eta_min=30,
+        why_fits=[
+            WhyFits(reason="3/3 members within budget (₹110/head ≤ ₹140 max)", kind="budget"),
+            WhyFits(reason="Mixed menu: 1 non-veg member gets non-veg, 2 veg members get veg dishes", kind="diet"),
+            WhyFits(reason="Same restaurant as the Late Night circle, so one rider carries both carts", kind="price"),
+            WhyFits(reason="Prep 16 min + ride 14 min = 30 min, within the 30-min tightest limit (borderline)", kind="time"),
+        ],
+        alternative=Alternative(restaurant="Sri Udupi Park", reason="Cheaper (₹69/head) but less craving coverage"),
+        created_at=DEMO_AT + timedelta(minutes=5),
+    )
+
+
+def _shift(rec: CircleRecord, delta: timedelta) -> CircleRecord:
+    from dataclasses import replace
+
+    return replace(
+        rec,
+        created_at=rec.created_at + delta,
+        window_closes_at=rec.window_closes_at + delta if rec.window_closes_at else None,
+        signals=[sg.model_copy(update={"signal_at": sg.signal_at + delta}) for sg in rec.signals],
+    )
+
+
+def seed_demo_state() -> None:
+    """Seed the hero circle + pool partner (with its proposal), regardless of
+    the DEMO_MODE flag. Used by ``seed_if_demo_mode`` and by the mock generator.
+
+    With DEMO_MODE=true the seeded timeline is moved so that "now" lands 4.5
+    minutes after the first signal — the pooling window then shows about 12:30
+    left whenever the demo is (re)started, instead of the fixed Dec-11 time
+    (which would already be in the past on another day). Without DEMO_MODE
+    (tests, mock generation) the timestamps stay fixed and deterministic.
+    """
+    from app.config import get_settings
+
+    delta = timedelta(0)
+    if get_settings().demo_mode:
+        delta = datetime.now(timezone.utc) - timedelta(minutes=4, seconds=30) - DEMO_AT
+    store = get_store()
+    store.seed_demo_circle(_shift(_build_demo_record(), delta))
+    store.seed_demo_circle(_shift(_build_demo_pool_record(), delta))
+    partner = _build_partner_proposal()
+    store.set_proposal(DEMO_POOL_CIRCLE_ID, partner.model_copy(update={"created_at": partner.created_at + delta}))
+
+
 def seed_if_demo_mode() -> bool:
     """Seed the demo circles if DEMO_MODE is on. Returns True if it seeded.
 
@@ -121,7 +192,5 @@ def seed_if_demo_mode() -> bool:
     settings = get_settings()
     if not settings.demo_mode:
         return False
-    store = get_store()
-    store.seed_demo_circle(_build_demo_record())
-    store.seed_demo_circle(_build_demo_pool_record())
+    seed_demo_state()
     return True

@@ -1,0 +1,28 @@
+{
+  "name": "swiggy-circles-frontend",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "sync-mocks": "node scripts/sync-mocks.mjs",
+    "predev": "npm run sync-mocks",
+    "dev": "vite",
+    "prebuild": "npm run sync-mocks",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "react-router-dom": "6.28.0"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "^10.4.0",
+    "@testing-library/react": "^16.1.0",
+    "@vitejs/plugin-react": "4.3.4",
+    "jsdom": "^25.0.1",
+    "vite": "5.4.11",
+    "vitest": "^2.1.8"
+  }
+}

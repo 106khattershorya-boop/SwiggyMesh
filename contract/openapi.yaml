@@ -546,6 +546,37 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /dev/reset:
+    post:
+      tags:
+      - dev
+      - dev
+      summary: Dev Reset
+      description: Wipe all state; reseed the demo circles unless ``?reseed=false``.
+      operationId: dev_reset_dev_reset_post
+      parameters:
+      - name: reseed
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: true
+          title: Reseed
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Dev Reset Dev Reset Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
 components:
   schemas:
     AgentMessage:
@@ -858,6 +889,28 @@ components:
       - jain
       title: Diet
       description: Dietary constraint. Hard filter in scoring — never overridden.
+    EconomicsLine:
+      properties:
+        party:
+          type: string
+          title: Party
+          description: student | rider | swiggy | planet
+        label:
+          type: string
+          title: Label
+          description: Short label, e.g. 'Delivery fees saved'
+        amount:
+          type: number
+          title: Amount
+          description: Rupees (or kg CO2 for party=planet); negative = cost
+      additionalProperties: false
+      type: object
+      required:
+      - party
+      - label
+      - amount
+      title: EconomicsLine
+      description: One bar of the slide-4 waterfall (who gains or loses, and how much).
     HTTPValidationError:
       properties:
         detail:
@@ -1032,6 +1085,85 @@ components:
           type: string
           title: Headline
           description: e.g. 'Pool 9 students → save ₹120/head, 8 trips, 4 kg CO₂'
+        student_discount_total:
+          type: integer
+          minimum: 0.0
+          title: Student Discount Total
+          description: Pool promo given to the group (₹), % of food total
+          default: 0
+        student_discount_per_head:
+          type: integer
+          minimum: 0.0
+          title: Student Discount Per Head
+          default: 0
+        total_saving_per_head:
+          type: integer
+          minimum: 0.0
+          title: Total Saving Per Head
+          description: saving_per_head + student_discount_per_head
+          default: 0
+        rider_solo_earnings:
+          type: integer
+          minimum: 0.0
+          title: Rider Solo Earnings
+          description: Rider pay if every order were a separate trip
+          default: 0
+        rider_pooled_earnings:
+          type: integer
+          minimum: 0.0
+          title: Rider Pooled Earnings
+          description: Rider pay for the one pooled trip incl. batch bonus
+          default: 0
+        rider_batch_bonus:
+          type: integer
+          minimum: 0.0
+          title: Rider Batch Bonus
+          description: Extra pay for batching extra orders into one trip
+          default: 0
+        rider_solo_hourly:
+          type: integer
+          minimum: 0.0
+          title: Rider Solo Hourly
+          description: Rider ₹/hour doing separate single-order trips
+          default: 0
+        rider_pooled_hourly:
+          type: integer
+          minimum: 0.0
+          title: Rider Pooled Hourly
+          description: Rider ₹/hour on the one pooled trip (frees time for more orders)
+          default: 0
+        swiggy_solo_net_margin:
+          type: integer
+          title: Swiggy Solo Net Margin
+          description: Swiggy net margin if every member ordered alone (₹)
+          default: 0
+        swiggy_pooled_net_margin:
+          type: integer
+          title: Swiggy Pooled Net Margin
+          description: Swiggy net margin for the pooled order (₹)
+          default: 0
+        swiggy_margin_delta:
+          type: integer
+          title: Swiggy Margin Delta
+          description: pooled − solo; positive = Swiggy earns more by pooling
+          default: 0
+        waterfall:
+          items:
+            $ref: '#/components/schemas/EconomicsLine'
+          type: array
+          title: Waterfall
+          description: Ordered bars for the slide-4 waterfall
+        assumptions:
+          additionalProperties:
+            type: number
+          type: object
+          title: Assumptions
+          description: Constants used (assumed until measured)
+        inputs_are_assumed:
+          type: boolean
+          title: Inputs Are Assumed
+          description: True until the constants are replaced with measured values
+          default: true
       additionalProperties: false
       type: object
       required:

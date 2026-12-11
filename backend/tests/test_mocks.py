@@ -27,12 +27,14 @@ SEED_DIR = Path(__file__).resolve().parents[1] / "data" / "seed"
 # The generator builds every mock from a real model instance
 # --------------------------------------------------------------------------
 
-def test_generator_builds_all_nine_mocks():
+def test_generator_builds_all_fourteen_mocks():
     built = seed_mocks.build_all()
     expected = {
         "circles_create", "circles_signal", "circles_status",
         "proposals_propose", "proposals_approve",
         "pools_match", "orders_place", "orders_track", "suggestions",
+        "circle_economics", "agent_turn", "proposals_propose_alt",
+        "menu_r6", "menu_r9",
     }
     assert set(built.keys()) == expected
 
@@ -41,7 +43,7 @@ def test_generator_writes_json_files(tmp_path):
     rc = seed_mocks.write_all(tmp_path)
     assert rc == 0
     written = {p.stem for p in tmp_path.glob("*.json")}
-    assert len(written) == 9
+    assert len(written) == 14
 
 
 # --------------------------------------------------------------------------
@@ -59,6 +61,11 @@ MOCK_MODEL_MAP = {
     "orders_place":      s.PlaceAck,
     "orders_track":      s.TrackTimeline,
     "suggestions":       s.Suggestions,
+    "circle_economics":  s.PoolEconomics,
+    "agent_turn":        s.AgentTurnOut,
+    "proposals_propose_alt": s.Proposal,
+    "menu_r6": s.RestaurantMenuOut,
+    "menu_r9": s.RestaurantMenuOut,
 }
 
 
@@ -96,12 +103,12 @@ def test_proposal_mock_shares_sum_to_total():
 
 
 def test_pool_mock_trips_saved_is_member_count_minus_one():
-    """6 separate orders pooled into 1 trip = 5 trips saved."""
+    """9 students (hero circle + Floor-2 partner) pooled into 1 trip = 8 saved."""
     path = CONTRACT_MOCKS / "pools_match.json"
     payload = json.loads(path.read_text(encoding="utf-8"))
-    assert payload["member_count"] == 6
-    assert payload["trips_saved"] == 5
-    assert len(payload["rooms"]) == 6
+    assert payload["member_count"] == 9
+    assert payload["trips_saved"] == 8
+    assert len(payload["rooms"]) == 9
 
 
 def test_orders_place_mock_is_simulated():
@@ -111,13 +118,44 @@ def test_orders_place_mock_is_simulated():
     assert payload["mode"] == "simulated"
 
 
-def test_orders_track_mock_has_five_stages_in_order():
+def test_orders_track_mock_events_follow_the_five_stage_order():
+    """The mock captures the order mid-journey: a prefix of the 5-stage order."""
     path = CONTRACT_MOCKS / "orders_track.json"
     payload = json.loads(path.read_text(encoding="utf-8"))
     stages = [e["stage"] for e in payload["events"]]
-    assert stages == [
-        "placed", "accepted", "preparing", "picked_up", "delivered_at_gate",
-    ]
+    full = ["placed", "accepted", "preparing", "picked_up", "delivered_at_gate"]
+    assert stages == full[: len(stages)]
+    assert payload["current_stage"] == stages[-1]
+    assert payload["gate_point"] == "H1 Gate A"
+    assert payload["rider_label"]
+
+
+def test_proposal_mock_serves_each_member_their_own_diet():
+    """The hero proposal is per-member: non-veg members get non-veg dishes and
+    nobody is assigned a dish outside their diet."""
+    payload = json.loads((CONTRACT_MOCKS / "proposals_propose.json").read_text(encoding="utf-8"))
+    status = json.loads((CONTRACT_MOCKS / "circles_status.json").read_text(encoding="utf-8"))
+    diet = {sg["member_id"]: sg["diet"] for sg in status["signals"]}
+    budget = {sg["member_id"]: sg["budget"] for sg in status["signals"]}
+    share = {sh["member_id"]: sh["share"] for sh in payload["share_per_member"]}
+    assigned = {}
+    for item in payload["items"]:
+        for mid in item["assigned_to"]:
+            assigned[mid] = item
+            if diet[mid] in ("veg", "jain"):
+                assert item["diet"] in ("veg", "jain")
+    for mid, d in diet.items():
+        if d == "non_veg":
+            assert assigned[mid]["diet"] == "non_veg"
+        assert share[mid] <= budget[mid]
+
+
+def test_economics_mock_has_three_sided_lines_and_is_labelled_assumed():
+    payload = json.loads((CONTRACT_MOCKS / "circle_economics.json").read_text(encoding="utf-8"))
+    assert payload["trips_saved"] == payload["member_count"] - 1 == 8
+    assert payload["inputs_are_assumed"] is True
+    assert {ln["party"] for ln in payload["waterfall"]} == {"student", "rider", "swiggy", "planet"}
+    assert payload["rider_pooled_hourly"] > payload["rider_solo_hourly"]
 
 
 # --------------------------------------------------------------------------
@@ -128,7 +166,7 @@ def test_list_mocks_endpoint():
     resp = client.get("/mocks")
     assert resp.status_code == 200
     body = resp.json()
-    assert body["count"] == 9
+    assert body["count"] == 14
     assert "proposals_propose" in body["mocks"]
 
 

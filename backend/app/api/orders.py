@@ -20,8 +20,11 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, status
 
+from app.config import get_settings
 from app.api.errors import bad_request, not_found
-from app.models.schemas import OrderMode, PlaceAck, TrackEvent, TrackTimeline, TripStage
+from app.models.schemas import (
+    OrderMode, PlaceAck, ProposalStatus, TrackEvent, TrackTimeline, TripStage,
+)
 from app.store.memory import CircleRecord, MemoryStore, get_store
 from app.tools.mcp_client import SwiggyMCPClient, SwiggyMCPError, get_mcp_client
 
@@ -82,6 +85,50 @@ def _gate_point_for_circle(circle_id: str, store: MemoryStore) -> str:
 
 
 # --------------------------------------------------------------------------
+# Build the pooled cart (same restaurant as the anchor's proposal)
+# --------------------------------------------------------------------------
+
+async def _build_pool_cart(
+    mcp: SwiggyMCPClient, store: MemoryStore, anchor: CircleRecord, addr_id: str,
+) -> None:
+    """Put the pool's combined items into the MCP cart before placing.
+
+    A Swiggy cart is single-restaurant, so every circle in the pool whose
+    proposal is at the SAME restaurant as the anchor's is merged into one
+    cart (items with the same name and price add up). Circles pooled around a
+    different restaurant would need their own order and are left out here.
+    No-op when the anchor has no usable proposal (legacy callers that already
+    built a cart themselves).
+    """
+    proposal = anchor.proposal
+    if proposal is None or proposal.status == ProposalStatus.NO_FIT or not proposal.restaurant_id:
+        return
+    circles = store.find_circles_by_pool(anchor.pool_id) if anchor.pool_id else [anchor]
+    merged: dict = {}
+    for c in circles or [anchor]:
+        p = c.proposal
+        if p is None or p.status == ProposalStatus.NO_FIT:
+            continue
+        if p.restaurant_id != proposal.restaurant_id:
+            continue
+        for it in p.items:
+            key = (it.name, it.price)
+            merged[key] = merged.get(key, 0) + it.quantity
+    menu = await mcp.get_restaurant_menu(addr_id, proposal.restaurant_id)
+    id_by_name_price = {}
+    for cat in menu.get("categories", []):
+        for mi in cat.get("items", []):
+            id_by_name_price[(mi["name"], int(mi["price"]))] = mi["id"]
+    cart_items = [
+        {"menu_item_id": id_by_name_price[k], "quantity": qty}
+        for k, qty in merged.items() if k in id_by_name_price
+    ]
+    if not cart_items:
+        raise SwiggyMCPError("Couldn't map proposal items to menu items.")
+    await mcp.update_food_cart(addr_id, proposal.restaurant_id, proposal.restaurant, cart_items)
+
+
+# --------------------------------------------------------------------------
 # POST /orders/{pool_id}/place
 # --------------------------------------------------------------------------
 
@@ -101,6 +148,13 @@ async def place_order(
     """
     anchor = _resolve_anchor(pool_id, store)
 
+    if mcp.is_live and not get_settings().swiggy_allow_live_orders:
+        raise bad_request(
+            "live_orders_disabled",
+            "MCP_MODE=live would place a REAL cash-on-delivery order. Set "
+            "SWIGGY_ALLOW_LIVE_ORDERS=true (and use a test address + minimal "
+            "cart) if you really mean to.",
+        )
     # Resolve the delivery address id for this circle's hostel.
     try:
         addresses = await mcp.get_addresses()
@@ -109,6 +163,7 @@ async def place_order(
         raise bad_request("no_address", "Could not resolve a delivery address for this circle.")
 
     try:
+        await _build_pool_cart(mcp, store, anchor, addr_id)
         result = await mcp.place_food_order(addr_id, payment_method="Cash")
     except SwiggyMCPError as e:
         raise bad_request("place_failed", str(e))
@@ -116,6 +171,10 @@ async def place_order(
     order_id = result.get("order_id") or result.get("orderId") or ""
     if not order_id:
         raise bad_request("place_failed", "Swiggy returned no order id.")
+
+    # Seed mode: remember the gate hand-off so the tracking screen can show it.
+    if not mcp.is_live and isinstance(result, dict):
+        result["gatePoint"] = _gate_point_for_circle(anchor.circle_id, store)
 
     return PlaceAck(
         order_id=order_id,
@@ -208,6 +267,10 @@ def _parse_eta_min(eta_text: str) -> int:
     return int(m.group()) if m else 35
 
 
+# ETA (minutes to delivery) at each of the five stages for a typical order.
+_STAGE_ETA = [32, 26, 18, 8, 0]
+
+
 def _build_events(current: TripStage, eta_min: int) -> list[TrackEvent]:
     """Build the 5-stage timeline up to and including ``current``.
 
@@ -229,7 +292,7 @@ def _build_events(current: TripStage, eta_min: int) -> list[TrackEvent]:
         events.append(TrackEvent(
             stage=stage,
             label=_stage_label(stage),
-            eta_min=max(0, eta_min - i * 5),
+            eta_min=max(0, _STAGE_ETA[i] + (eta_min - _STAGE_ETA[idx])),
             occurred_at=occurred.isoformat(),
         ))
     return events

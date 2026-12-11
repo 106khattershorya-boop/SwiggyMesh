@@ -1,0 +1,36 @@
+{
+  "restaurant_id": "r6",
+  "name": "Wow! Momo",
+  "cuisine": "Tibetan",
+  "is_veg": false,
+  "price_for_two": 220,
+  "prep_time_min": 16,
+  "eta_min": 30,
+  "tags": [],
+  "items": [
+    {
+      "item_id": "m6i1",
+      "name": "Steamed Veg Momos (6 pc)",
+      "price": 90,
+      "diet": "veg"
+    },
+    {
+      "item_id": "m6i2",
+      "name": "Fried Veg Momos (6 pc)",
+      "price": 110,
+      "diet": "veg"
+    },
+    {
+      "item_id": "m6i3",
+      "name": "Steamed Chicken Momos (6 pc)",
+      "price": 130,
+      "diet": "non_veg"
+    },
+    {
+      "item_id": "m6i4",
+      "name": "Chilli Potato",
+      "price": 100,
+      "diet": "veg"
+    }
+  ]
+}

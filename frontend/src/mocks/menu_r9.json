@@ -1,0 +1,36 @@
+{
+  "restaurant_id": "r9",
+  "name": "Sri Udupi Park",
+  "cuisine": "South Indian",
+  "is_veg": true,
+  "price_for_two": 200,
+  "prep_time_min": 14,
+  "eta_min": 28,
+  "tags": [],
+  "items": [
+    {
+      "item_id": "m9i1",
+      "name": "Masala Dosa",
+      "price": 80,
+      "diet": "veg"
+    },
+    {
+      "item_id": "m9i2",
+      "name": "Idli Sambar (3 pc)",
+      "price": 60,
+      "diet": "veg"
+    },
+    {
+      "item_id": "m9i3",
+      "name": "Vada Sambar (3 pc)",
+      "price": 70,
+      "diet": "veg"
+    },
+    {
+      "item_id": "m9i4",
+      "name": "Rava Idli (2 pc)",
+      "price": 75,
+      "diet": "veg"
+    }
+  ]
+}

@@ -2,128 +2,116 @@
   "proposal_id": "p_001",
   "circle_id": "c_h1_late_night",
   "status": "pending",
-  "restaurant": "Paratha Junction",
-  "restaurant_id": "r1",
+  "restaurant": "Wow! Momo",
+  "restaurant_id": "r6",
   "items": [
     {
-      "name": "Aloo Paratha",
-      "quantity": 4,
-      "price": 70,
-      "diet": "veg",
-      "assigned_to": [
-        "u1",
-        "u3",
-        "u5"
-      ]
-    },
-    {
-      "name": "Paneer Paratha",
-      "quantity": 3,
+      "name": "Steamed Veg Momos (6 pc)",
+      "quantity": 2,
       "price": 90,
       "diet": "veg",
       "assigned_to": [
         "u1",
-        "u4"
+        "u5"
       ]
     },
     {
-      "name": "Mixed Veg Paratha",
+      "name": "Steamed Chicken Momos (6 pc)",
       "quantity": 2,
-      "price": 95,
-      "diet": "veg",
+      "price": 130,
+      "diet": "non_veg",
       "assigned_to": [
         "u2",
         "u6"
       ]
     },
     {
-      "name": "Curd (200g)",
-      "quantity": 3,
-      "price": 30,
+      "name": "Chilli Potato",
+      "quantity": 1,
+      "price": 100,
       "diet": "veg",
-      "assigned_to": []
+      "assigned_to": [
+        "u3"
+      ]
     },
     {
-      "name": "Pickle",
-      "quantity": 2,
-      "price": 20,
+      "name": "Fried Veg Momos (6 pc)",
+      "quantity": 1,
+      "price": 110,
       "diet": "veg",
-      "assigned_to": []
+      "assigned_to": [
+        "u4"
+      ]
     }
   ],
-  "total": 870,
+  "total": 650,
   "share_per_member": [
     {
       "member_id": "u1",
-      "share": 145,
+      "share": 90,
       "items": [
-        "Aloo Paratha",
-        "Paneer Paratha"
+        "Steamed Veg Momos (6 pc)"
       ]
     },
     {
       "member_id": "u2",
-      "share": 145,
+      "share": 130,
       "items": [
-        "Aloo Paratha",
-        "Paneer Paratha"
+        "Steamed Chicken Momos (6 pc)"
       ]
     },
     {
       "member_id": "u3",
-      "share": 145,
+      "share": 100,
       "items": [
-        "Aloo Paratha",
-        "Paneer Paratha"
+        "Chilli Potato"
       ]
     },
     {
       "member_id": "u4",
-      "share": 145,
+      "share": 110,
       "items": [
-        "Aloo Paratha",
-        "Paneer Paratha"
+        "Fried Veg Momos (6 pc)"
       ]
     },
     {
       "member_id": "u5",
-      "share": 145,
+      "share": 90,
       "items": [
-        "Aloo Paratha",
-        "Paneer Paratha"
+        "Steamed Veg Momos (6 pc)"
       ]
     },
     {
       "member_id": "u6",
-      "share": 145,
+      "share": 130,
       "items": [
-        "Aloo Paratha",
-        "Paneer Paratha"
+        "Steamed Chicken Momos (6 pc)"
       ]
     }
   ],
-  "eta_min": 32,
+  "eta_min": 30,
   "why_fits": [
     {
-      "reason": "6/6 members within budget (₹145/head ≤ ₹180 max)",
+      "reason": "6/6 members within budget (₹108/head ≤ ₹200 max)",
       "kind": "budget"
     },
     {
-      "reason": "Pure veg kitchen — covers veg, eggetarian and jain diets",
+      "reason": "Mixed menu: 2 non-veg members get non-veg, 4 veg/egg/jain members get dishes that fit their diet",
       "kind": "diet"
     },
     {
-      "reason": "Avg ₹145/head, ₹10 below the next cheapest option",
+      "reason": "Avg ₹108/head, ₹2 below the solo price-for-two split",
       "kind": "price"
     },
     {
-      "reason": "Prep 18 min + ride 14 min = 32 min, within the 30-min tightest limit (borderline)",
+      "reason": "Prep 16 min + ride 14 min = 30 min, within the 30-min tightest limit (borderline)",
       "kind": "time"
     }
   ],
   "alternative": {
-    "restaurant": "Wow! Momo",
-    "reason": "Cheaper (₹110/head) but doesn't cover the jain member's craving"
+    "restaurant": "Sri Udupi Park",
+    "reason": "Cheaper (₹69/head) but less craving coverage",
+    "restaurant_id": "r9"
   },
   "created_at": "2026-12-11T22:08:00"
 }

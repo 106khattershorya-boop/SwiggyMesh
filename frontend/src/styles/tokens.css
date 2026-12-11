@@ -1,0 +1,38 @@
+/* Design tokens — light cream "Swiggy orange" theme by default, dark "Late Night" toggle. */
+:root {
+  --orange: #ff5200;
+  --orange-2: #ff7a33;
+  --orange-soft: #fff0e6;
+  --amber: #f5a300;
+  --green: #1fa971;
+  --red: #e5484d;
+
+  --bg: #fff6ee;
+  --bg-grad: radial-gradient(1200px 500px at 50% -10%, #ffe6d3 0%, #fff6ee 55%, #fffaf6 100%);
+  --surface: #ffffff;
+  --surface-2: #fff3ea;
+  --border: #f3e3d6;
+  --text: #1d1410;
+  --muted: #8f7e72;
+  --shadow: 0 10px 30px rgba(190, 80, 20, 0.10);
+  --shadow-sm: 0 4px 14px rgba(190, 80, 20, 0.08);
+
+  --r-card: 22px;
+  --r-btn: 999px;
+  --r-chip: 999px;
+  --font: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  --bg: #14110f;
+  --bg-grad: radial-gradient(1000px 500px at 50% -10%, #2a1a10 0%, #14110f 60%);
+  --surface: #211b17;
+  --surface-2: #2c241f;
+  --border: #3a322d;
+  --text: #fff7f0;
+  --muted: #b8a99c;
+  --orange-soft: rgba(255, 82, 0, 0.16);
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  --shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.35);
+  color-scheme: dark;
+}

@@ -1,0 +1,69 @@
+{
+  "circle_id": "c_h1_late_night",
+  "pool_id": "pool__night_2",
+  "member_count": 9,
+  "trips_saved": 8,
+  "food_total": 980,
+  "delivery_fee": 40,
+  "solo_cost_per_head": 148,
+  "pooled_cost_per_head": 113,
+  "saving_per_head": 35,
+  "saving_pct": 0.236,
+  "delivery_fees_saved": 320,
+  "co2_kg_saved": 4.0,
+  "headline": "Pool 9 students → save ₹35/head, 8 trips, 4.0 kg CO₂",
+  "student_discount_total": 29,
+  "student_discount_per_head": 3,
+  "total_saving_per_head": 38,
+  "rider_solo_earnings": 270,
+  "rider_pooled_earnings": 70,
+  "rider_batch_bonus": 40,
+  "rider_solo_hourly": 72,
+  "rider_pooled_hourly": 168,
+  "swiggy_solo_net_margin": 106,
+  "swiggy_pooled_net_margin": 117,
+  "swiggy_margin_delta": 11,
+  "waterfall": [
+    {
+      "party": "student",
+      "label": "Delivery fees saved",
+      "amount": 320.0
+    },
+    {
+      "party": "student",
+      "label": "Pool discount",
+      "amount": 29.0
+    },
+    {
+      "party": "rider",
+      "label": "Batch bonus",
+      "amount": 40.0
+    },
+    {
+      "party": "rider",
+      "label": "Earnings per hour (₹)",
+      "amount": 96.0
+    },
+    {
+      "party": "swiggy",
+      "label": "Net margin change",
+      "amount": 11.0
+    },
+    {
+      "party": "planet",
+      "label": "CO₂ avoided (kg)",
+      "amount": 4.0
+    }
+  ],
+  "assumptions": {
+    "delivery_fee": 40.0,
+    "co2_kg_per_trip": 0.5,
+    "student_discount_pct": 0.03,
+    "rider_pay_per_trip": 30.0,
+    "rider_batch_bonus_per_extra_order": 5.0,
+    "ops_cost_per_trip": 20.0,
+    "commission_pct": 0.2,
+    "rider_minutes_per_trip": 25.0
+  },
+  "inputs_are_assumed": true
+}

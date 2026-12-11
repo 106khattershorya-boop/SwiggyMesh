@@ -10,7 +10,12 @@
       "prep_time_min": 18,
       "rating": 4.3,
       "area": "Campus Road",
-      "tags": ["veg", "paratha", "cheap", "late-night"],
+      "tags": [
+        "veg",
+        "paratha",
+        "cheap",
+        "late-night"
+      ],
       "menu_id": "m1"
     },
     {
@@ -22,7 +27,11 @@
       "prep_time_min": 25,
       "rating": 4.4,
       "area": "Campus Road",
-      "tags": ["pizza", "shareable", "group"],
+      "tags": [
+        "pizza",
+        "shareable",
+        "group"
+      ],
       "menu_id": "m2"
     },
     {
@@ -34,7 +43,11 @@
       "prep_time_min": 22,
       "rating": 4.2,
       "area": "Residency Road",
-      "tags": ["biryani", "non-veg", "spicy"],
+      "tags": [
+        "biryani",
+        "non-veg",
+        "spicy"
+      ],
       "menu_id": "m3"
     },
     {
@@ -46,7 +59,11 @@
       "prep_time_min": 15,
       "rating": 4.5,
       "area": "Campus Road",
-      "tags": ["dessert", "veg", "cheesecake"],
+      "tags": [
+        "dessert",
+        "veg",
+        "cheesecake"
+      ],
       "menu_id": "m4"
     },
     {
@@ -58,19 +75,28 @@
       "prep_time_min": 20,
       "rating": 4.1,
       "area": "100ft Road",
-      "tags": ["burger", "non-veg", "fast"],
+      "tags": [
+        "burger",
+        "non-veg",
+        "fast"
+      ],
       "menu_id": "m5"
     },
     {
       "restaurant_id": "r6",
       "name": "Wow! Momo",
       "cuisine": "Tibetan",
-      "is_veg": true,
+      "is_veg": false,
       "price_for_two": 220,
       "prep_time_min": 16,
       "rating": 4.0,
       "area": "Campus Road",
-      "tags": ["momo", "veg", "cheap", "shareable"],
+      "tags": [
+        "momo",
+        "cheap",
+        "shareable",
+        "momo"
+      ],
       "menu_id": "m6"
     },
     {
@@ -82,7 +108,12 @@
       "prep_time_min": 28,
       "rating": 4.3,
       "area": "Residency Road",
-      "tags": ["biryani", "non-veg", "premium", "group"],
+      "tags": [
+        "biryani",
+        "non-veg",
+        "premium",
+        "group"
+      ],
       "menu_id": "m7"
     },
     {
@@ -94,7 +125,12 @@
       "prep_time_min": 12,
       "rating": 4.0,
       "area": "Campus Road",
-      "tags": ["veg", "healthy", "fast", "customisable"],
+      "tags": [
+        "veg",
+        "healthy",
+        "fast",
+        "customisable"
+      ],
       "menu_id": "m8"
     },
     {
@@ -106,7 +142,12 @@
       "prep_time_min": 14,
       "rating": 4.4,
       "area": "100ft Road",
-      "tags": ["veg", "dosa", "cheap", "jain-friendly"],
+      "tags": [
+        "veg",
+        "dosa",
+        "cheap",
+        "jain-friendly"
+      ],
       "menu_id": "m9"
     },
     {
@@ -118,7 +159,12 @@
       "prep_time_min": 17,
       "rating": 4.1,
       "area": "Campus Road",
-      "tags": ["fried-chicken", "non-veg", "fast", "shareable"],
+      "tags": [
+        "fried-chicken",
+        "non-veg",
+        "fast",
+        "shareable"
+      ],
       "menu_id": "m10"
     }
   ]

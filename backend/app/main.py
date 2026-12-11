@@ -16,10 +16,11 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.errors import ContractError, contract_error_handler
 from app.api.health import router as health_router
-from app.api import auth, circles, proposals, pools, orders, suggestions, mocks, agent
+from app.api import auth, circles, proposals, restaurants, pools, orders, suggestions, mocks, agent, dev
 from app.config import get_settings
 from app.services.demo_seed import seed_if_demo_mode
 from app.store.memory import get_store
+from app.tools.llm_client import get_llm_client
 from app.tools.mcp_client import reset_seed_state
 
 settings = get_settings()
@@ -53,6 +54,10 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
+    allow_origin_regex=(
+        r"^https?://(192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?$"
+        if settings.cors_allow_lan else None
+    ),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -70,6 +75,7 @@ def root() -> dict:
         "version": app.version,
         "mcp_mode": settings.mcp_mode,
         "demo_mode": settings.demo_mode,
+        "llm": get_llm_client().describe(),
         "docs": "/docs",
     }
 
@@ -79,8 +85,10 @@ app.include_router(health_router, tags=["health"])
 app.include_router(auth.router, tags=["auth"])
 app.include_router(circles.router, tags=["circles"])
 app.include_router(proposals.router, tags=["proposals"])
+app.include_router(restaurants.router, tags=["restaurants"])
 app.include_router(agent.router, tags=["agent"])
 app.include_router(pools.router, tags=["pools"])
 app.include_router(orders.router, tags=["orders"])
 app.include_router(suggestions.router, tags=["suggestions"])
 app.include_router(mocks.router, tags=["mocks"])
+app.include_router(dev.router, tags=["dev"])

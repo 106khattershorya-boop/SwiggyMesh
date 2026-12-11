@@ -15,6 +15,7 @@ is a prototype, not a recommender model.
 """
 from __future__ import annotations
 
+import zlib
 from datetime import datetime, timezone
 from typing import List
 
@@ -99,7 +100,10 @@ class SuggestionGenerator:
         snacks = _SNACKS_BY_HOUR[bucket]
         # Deterministic pick: hash the circle_id so different circles in the
         # same hour get different snacks (feels less templated).
-        idx = hash(circle_id) % len(snacks)
+        # crc32, not hash(): Python's str hash is salted per process, which
+        # would change the card on every server restart.
+        h = zlib.crc32(circle_id.encode("utf-8"))
+        idx = h % len(snacks)
         title, sub, price = snacks[idx]
 
         instamart = CrossSellCard(
@@ -110,7 +114,7 @@ class SuggestionGenerator:
             cta="Add snacks",
         )
 
-        venue_idx = hash(circle_id) % len(_DINEOUT_VENUES)
+        venue_idx = h % len(_DINEOUT_VENUES)
         venue_name, venue_sub_template = _DINEOUT_VENUES[venue_idx]
         dineout = CrossSellCard(
             kind="dineout",

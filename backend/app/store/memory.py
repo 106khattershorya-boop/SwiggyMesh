@@ -66,7 +66,15 @@ class CircleRecord:
     pool_id: Optional[str] = None
 
     def is_open(self, now: Optional[datetime] = None) -> bool:
-        """True if the pooling window is still accepting signals."""
+        """True if the pooling window is still accepting signals.
+
+        In DEMO_MODE the window never closes, so a demo can be recorded at any
+        time of day without the seeded window expiring mid-take.
+        """
+        from app.config import get_settings
+
+        if get_settings().demo_mode:
+            return True
         if self.window_closes_at is None:
             return True
         now = now or _now()

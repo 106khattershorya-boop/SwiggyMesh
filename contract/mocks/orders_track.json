@@ -1,7 +1,7 @@
 {
   "order_id": "o_001",
   "current_stage": "preparing",
-  "eta_min": 22,
+  "eta_min": 18,
   "rider_label": "Rider RA-214",
   "gate_point": "H1 Gate A",
   "events": [
@@ -14,26 +14,14 @@
     {
       "stage": "accepted",
       "label": "Restaurant accepted",
-      "eta_min": 30,
-      "occurred_at": "2026-12-11T22:11:00"
+      "eta_min": 26,
+      "occurred_at": "2026-12-11T22:12:00"
     },
     {
       "stage": "preparing",
-      "label": "Food being prepared",
-      "eta_min": 22,
-      "occurred_at": "2026-12-11T22:13:00"
-    },
-    {
-      "stage": "picked_up",
-      "label": "Rider picked up the order",
-      "eta_min": 12,
-      "occurred_at": "2026-12-11T22:31:00"
-    },
-    {
-      "stage": "delivered_at_gate",
-      "label": "Delivered at H1 Gate A",
-      "eta_min": 0,
-      "occurred_at": "2026-12-11T22:43:00"
+      "label": "Preparing your food",
+      "eta_min": 18,
+      "occurred_at": "2026-12-11T22:14:00"
     }
   ],
   "mode": "simulated"

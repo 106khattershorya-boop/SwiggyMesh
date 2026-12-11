@@ -12,10 +12,12 @@ circle's proposal and returns whether the group is ready to place.
 """
 from __future__ import annotations
 
+from typing import Optional
+
 from fastapi import APIRouter, Depends, status
 
 from app.api.errors import bad_request, not_found
-from app.models.schemas import ApproveAck, ApproveIn, Proposal, ProposalStatus
+from app.models.schemas import ApproveAck, ApproveIn, Proposal, ProposalStatus, ProposeIn
 from app.services.proposal_generator import ProposalGenerator, get_generator
 from app.store.memory import MemoryStore, get_store
 
@@ -25,6 +27,7 @@ router = APIRouter()
 @router.post("/circles/{circle_id}/propose", response_model=Proposal, status_code=status.HTTP_200_OK)
 async def propose(
     circle_id: str,
+    body: Optional[ProposeIn] = None,
     store: MemoryStore = Depends(get_store),
     gen: ProposalGenerator = Depends(get_generator),
 ) -> Proposal:
@@ -34,7 +37,8 @@ async def propose(
     circle = store.get_circle(circle_id)
     if circle is None:
         raise not_found("circle", circle_id)
-    proposal = await gen.generate(circle)
+    body = body or ProposeIn()
+    proposal = await gen.generate(circle, restaurant_id=body.restaurant_id, exclude=body.exclude)
     # Persist the proposal on the circle so /status and /approve can find it.
     store.set_proposal(circle_id, proposal)
     return proposal

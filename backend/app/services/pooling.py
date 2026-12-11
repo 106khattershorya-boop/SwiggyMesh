@@ -16,9 +16,11 @@ Why overlapping window?
     circle that won't be ready for 30 more minutes).
 
 trips_saved:
-    (number of circles in the pool) − 1. A pool of one circle saves zero
-    trips (it would have been a solo delivery anyway). This is the metric
-    the demo video leads with: "5 trips saved".
+    (number of members in the pool) − 1. Without pooling every member
+    would have ordered separately; pooled, the whole group shares ONE
+    delivery trip to the gate point. A pool of one member saves zero trips.
+    This is the metric the demo video leads with ("8 trips saved") and it is
+    the same definition the economics endpoint uses.
 
 gate_point:
     Read from data/seed/hostels.json so it matches the tracking screen's
@@ -137,17 +139,20 @@ class PoolMatcher:
         # Aggregate.
         rooms: List[str] = []
         member_count = 0
+        order_units = 0  # each circle counts as at least one order
         total = 0
         for c in poolable:
             # Collect room numbers from members (fall back to circle id).
             for m in c.members:
                 rooms.append(m.room or c.circle_id[-4:])
-            member_count += len(c.signals) or len(c.members)
+            n_members = len(c.signals) or len(c.members)
+            member_count += n_members
+            order_units += max(1, n_members)
             p = self.store.get_proposal(c.circle_id)
             if p is not None and p.total:
                 total += p.total
 
-        trips_saved = max(0, len(poolable) - 1)
+        trips_saved = max(0, order_units - 1)
         pool_id = f"pool_{anchor.circle_id[-6:]}_{len(poolable)}"
 
         # Tag every circle with its pool_id so /orders/{pool_id}/place and

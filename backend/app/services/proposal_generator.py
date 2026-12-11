@@ -33,6 +33,7 @@ the normalized menu shape.
 from __future__ import annotations
 
 import math
+import re
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -70,6 +71,52 @@ _DIET_ALLOWS: Dict[Diet, set] = {
 
 def diet_allows(member_diet: Diet, item_diet: Diet) -> bool:
     return item_diet in _DIET_ALLOWS.get(member_diet, set())
+
+
+def exact_diet_fit(member_diet: Diet, item_diet: Diet) -> bool:
+    """True when the dish is *the member's own kind* of food, not merely edible.
+
+    A non-veg member can eat a veg dish (hard filter passes) but should be
+    served non-veg when the menu has it; same for eggetarians. Veg and jain
+    members are satisfied by any edible (veg/jain) dish.
+    """
+    if member_diet == Diet.NON_VEG:
+        return item_diet == Diet.NON_VEG
+    if member_diet == Diet.EGGETARIAN:
+        return item_diet == Diet.EGGETARIAN
+    return True
+
+
+# --------------------------------------------------------------------------
+# Craving matching (soft preference)
+# --------------------------------------------------------------------------
+_CRAVING_STOPWORDS = {
+    "something", "anything", "some", "want", "with", "and", "for", "dinner",
+    "food", "the", "a", "an", "to", "eat", "any", "light", "cheap",
+}
+# Loose synonyms so "something cheesy" / "anything spicy" still land on dishes.
+_CRAVING_SYNONYMS: Dict[str, List[str]] = {
+    "cheesy": ["cheese", "pizza", "margherita", "paneer", "burger"],
+    "spicy": ["spicy", "chilli", "tikka", "zinger", "biryani", "masala"],
+    "sweet": ["cake", "brownie", "dessert", "cookie"],
+    "crispy": ["fried", "crispy", "zinger", "fries", "vada"],
+}
+
+
+def craving_matches_item(craving: Optional[str], item_name: str) -> bool:
+    """True if any craving keyword (or synonym) appears in the item name."""
+    if not craving:
+        return False
+    name = item_name.lower()
+    for tok in re.findall(r"[a-z]+", craving.lower()):
+        if tok in _CRAVING_STOPWORDS:
+            continue
+        stem = tok[:-1] if len(tok) > 4 and tok.endswith("s") else tok
+        if stem in name:
+            return True
+        if any(syn in name for syn in _CRAVING_SYNONYMS.get(tok, [])):
+            return True
+    return False
 
 
 # --------------------------------------------------------------------------
@@ -116,6 +163,7 @@ class _Candidate:
     craving_hit: int         # #members whose craving matched this restaurant
     items_per_member: Dict[str, List[MenuItem]]  # member_id → chosen items
     shared_items: List[MenuItem]  # items added for everyone (e.g. curd, pickle)
+    diet_fit: int = 0        # members served their own kind of food (see exact_diet_fit)
 
 
 class ProposalGenerator:
@@ -124,7 +172,12 @@ class ProposalGenerator:
     def __init__(self, mcp: SwiggyMCPClient) -> None:
         self.mcp = mcp
 
-    async def generate(self, circle: CircleRecord) -> Proposal:
+    async def generate(
+        self,
+        circle: CircleRecord,
+        restaurant_id: Optional[str] = None,
+        exclude: Optional[List[str]] = None,
+    ) -> Proposal:
         """Build one proposal for the circle. Returns Proposal with status
         ``pending`` (has a fit) or ``no_fit`` (no restaurant satisfies)."""
         members = circle.members
@@ -153,13 +206,33 @@ class ProposalGenerator:
                 scored.append(cand)
 
         if not scored:
-            return self._no_fit(circle, "No restaurant satisfies everyone's diet, time and budget.")
+            return self._no_fit(circle, self._explain_no_fit(candidates, signalled, {m.member_id: m.name for m in members}))
 
         # 3. Pick the best: maximize coverage, then minimize avg/head, then
         # maximize craving hits.
-        scored.sort(key=lambda c: (-c.coverage, c.avg_head, -c.craving_hit))
-        best = scored[0]
-        runner_up = scored[1] if len(scored) > 1 else None
+        # Then prefer menus that serve each member their OWN kind of food
+        # (non-veg members get non-veg when available), then cheapest, then cravings.
+        scored.sort(key=lambda c: (-c.coverage, -c.diet_fit, c.avg_head, -c.craving_hit))
+        if exclude:
+            skip = set(exclude)
+            left = [c for c in scored if c.menu.restaurant_id not in skip]
+            if not left:
+                return self._no_fit(
+                    circle, "Those were all the restaurants that fit everyone tonight.",
+                )
+            scored = left
+        if restaurant_id:
+            chosen = [c for c in scored if c.menu.restaurant_id == restaurant_id]
+            if not chosen:
+                return self._no_fit(
+                    circle, "That restaurant doesn't fit everyone's diet, time and budget.",
+                )
+            best = chosen[0]
+            others = [c for c in scored if c is not best]
+            runner_up = others[0] if others else None
+        else:
+            best = scored[0]
+            runner_up = scored[1] if len(scored) > 1 else None
 
         # 4. Build the pooled cart + share split.
         items, total, shares = self._build_cart(best, signalled)
@@ -190,6 +263,13 @@ class ProposalGenerator:
     # ==================================================================
     # Step 1 — load candidate restaurants + their menus
     # ==================================================================
+
+    async def get_menu(self, restaurant_id: str) -> Optional[RestaurantMenu]:
+        """One restaurant's normalised menu (for the 'View menu' screen), or None."""
+        for m in await self._load_candidates():
+            if m.restaurant_id == restaurant_id:
+                return m
+        return None
 
     async def _load_candidates(self) -> List[RestaurantMenu]:
         """Fetch restaurants + their menus from the MCP client, normalize."""
@@ -256,7 +336,9 @@ class ProposalGenerator:
         # are add-ons like curd/pickle/chutney — they get pooled separately).
         _SIDE_THRESHOLD = 40
         items_per_member: Dict[str, List[MenuItem]] = {}
+        usage: Dict[str, int] = {}  # item_id → how many members already got it
         craving_hit = 0
+        diet_fit = 0
         for sig in signals:
             edible = [it for it in menu.items
                       if diet_allows(sig.diet, it.diet) and it.price > _SIDE_THRESHOLD]
@@ -266,17 +348,29 @@ class ProposalGenerator:
                 edible = [it for it in menu.items if diet_allows(sig.diet, it.diet)]
             if not edible:
                 return None  # hard diet fail
-            edible.sort(key=lambda it: it.price)
-            cheapest = edible[0]
-            items_per_member[sig.member_id] = [cheapest]
-            if cheapest.price > sig.budget:
+            affordable = [it for it in edible if it.price <= sig.budget]
+            if not affordable:
                 return None  # hard budget fail
-            # Craving match: member's craving substring in cuisine/name/tags
+            # Soft ranking inside the hard filters: the member's own kind of food
+            # first, then craving match, then spread across the menu
+            # (variety), then cheapest.
+            affordable.sort(key=lambda it: (
+                0 if exact_diet_fit(sig.diet, it.diet) else 1,
+                0 if craving_matches_item(sig.craving, it.name) else 1,
+                usage.get(it.item_id, 0),
+                it.price,
+                it.item_id,
+            ))
+            pick = affordable[0]
+            usage[pick.item_id] = usage.get(pick.item_id, 0) + 1
+            items_per_member[sig.member_id] = [pick]
+            if exact_diet_fit(sig.diet, pick.diet):
+                diet_fit += 1
+            # Craving match: item name, or the member's craving in cuisine/name
             if sig.craving:
                 hay = f"{menu.cuisine} {menu.restaurant_name}".lower()
-                if sig.craving.lower() in hay:
+                if craving_matches_item(sig.craving, pick.name) or sig.craving.lower() in hay:
                     craving_hit += 1
-
         coverage = len(items_per_member)
 
         # Avg/head = mean of cheapest-edible prices
@@ -300,6 +394,7 @@ class ProposalGenerator:
             craving_hit=craving_hit,
             items_per_member=items_per_member,
             shared_items=shared_items,
+            diet_fit=diet_fit,
         )
 
     # ==================================================================
@@ -433,8 +528,14 @@ class ProposalGenerator:
                 kind="diet",
             ))
         else:
+            nonveg = sum(1 for sg in signals if sg.diet == Diet.NON_VEG)
+            others = n - nonveg
             reasons.append(WhyFits(
-                reason=f"Menu has veg + non-veg options for mixed diets",
+                reason=(
+                    f"Mixed menu: {nonveg} non-veg member{'s' if nonveg != 1 else ''} "
+                    f"get non-veg, {others} veg/egg/jain member{'s' if others != 1 else ''} "
+                    f"get dishes that fit their diet"
+                ),
                 kind="diet",
             ))
 
@@ -484,11 +585,38 @@ class ProposalGenerator:
         return Alternative(
             restaurant=runner_up.menu.restaurant_name,
             reason=reason,
+            restaurant_id=runner_up.menu.restaurant_id,
         )
 
     # ==================================================================
     # No-fit proposal
     # ==================================================================
+
+    def _explain_no_fit(self, candidates: List[RestaurantMenu], signals: list, names: Optional[dict] = None) -> str:
+        """Say *why* nothing fits: the nearest miss and the member blocking it."""
+        names = names or {}
+        nm = lambda sg: names.get(sg.member_id, sg.member_id)  # noqa: E731
+        tightest = min(signals, key=lambda sg: sg.time_limit_min)
+        best_msg, best_score = "No restaurant satisfies everyone's diet, time and budget.", -10_000
+        for menu in candidates:
+            reasons = []
+            eta = menu.prep_time_min + _RIDE_MIN
+            if eta > tightest.time_limit_min:
+                reasons.append(f"it takes {eta} min but {nm(tightest)}'s limit is {tightest.time_limit_min} min")
+            for sg in signals:
+                edible = [it for it in menu.items if diet_allows(sg.diet, it.diet) and it.price > 40] or \
+                         [it for it in menu.items if diet_allows(sg.diet, it.diet)]
+                if not edible:
+                    reasons.append(f"nothing on the menu suits {nm(sg)} ({sg.diet.value})")
+                elif min(it.price for it in edible) > sg.budget:
+                    reasons.append(
+                        f"cheapest dish for {nm(sg)} is ₹{min(it.price for it in edible)} (budget ₹{sg.budget})"
+                    )
+            score = -len(reasons)
+            if reasons and score > best_score:
+                best_score = score
+                best_msg = f"Closest was {menu.restaurant_name}, but " + "; ".join(reasons[:2]) + "."
+        return best_msg
 
     def _no_fit(self, circle: CircleRecord, reason: str) -> Proposal:
         return Proposal(

@@ -90,5 +90,6 @@
     }
   ],
   "is_open": true,
-  "window_closes_at": "2026-12-11T22:20:00"
+  "window_closes_at": "2026-12-11T22:20:00",
+  "server_time": null
 }

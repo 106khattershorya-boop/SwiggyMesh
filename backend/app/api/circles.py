@@ -116,6 +116,7 @@ def circle_status(circle_id: str, store: MemoryStore = Depends(get_store)) -> Ci
         signals=rec.signals,
         is_open=rec.is_open(),
         window_closes_at=rec.window_closes_at,
+        server_time=datetime.now(timezone.utc),
     )
 
 

@@ -3,15 +3,15 @@
   "cards": [
     {
       "kind": "instamart",
-      "title": "Midnight chips & dip",
-      "subtitle": "Add to your pooled order — arrives with the rider",
-      "price": 60,
+      "title": "Cold coffee can",
+      "subtitle": "For the wait — arrives with the rider",
+      "price": 55,
       "cta": "Add snacks"
     },
     {
       "kind": "dineout",
-      "title": "Weekend outing at Campus Café",
-      "subtitle": "10% off for the H1 circle this Saturday",
+      "title": "Weekend outing at The Mess Table",
+      "subtitle": "15% off for the H1 circle this weekend",
       "price": null,
       "cta": "Reserve"
     }
